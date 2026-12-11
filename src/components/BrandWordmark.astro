@@ -1,0 +1,94 @@
+---
+interface Props {
+  placement: 'header' | 'footer' | 'about';
+}
+
+const { placement } = Astro.props;
+const grainId = `brand-grain-${placement}`;
+const animated = placement === 'header';
+
+// Keep the graphite accents under the same reveal as the stroke that makes them.
+const strokes = [
+  {
+    d: 'M5 37 C10 35 13 24 17 22 C23 20 15 35 14 39 C18 33 27 23 30 25 C34 27 28 35 27 38 C32 32 40 24 43 26 C47 28 39 36 43 37 C47 38 53 31 55 25 C57 20 61 23 59 29 C56 39 61 39 67 33 C73 27 79 14 84 8 C91 1 90 14 79 25 C72 32 69 37 74 38 C78 39 83 35 87 32',
+    grain: 'M18 29 C17 33 15 37 14 39 M30 29 C30 32 28 36 27 38 M44 28 C43 31 40 36 43 37 M59 26 C60 30 55 37 59 38 M82 21 C78 27 70 34 72 37',
+    delay: 60, duration: 430,
+  },
+  { d: 'M65 21 C61 27 54 34 48 40', width: 1.75, delay: 515, duration: 95 },
+  { d: 'M69 22 C75 23 83 18 91 17', width: 1.75, delay: 630, duration: 90 },
+  { d: 'M91 38 l.7 -.5', width: 3.3, suffix: true, delay: 750, duration: 65 },
+  {
+    d: 'M96 34 C104 28 115 12 112 10 C108 6 97 31 99 37 C101 42 108 35 111 31 C114 27 121 25 122 29 C124 34 115 41 112 37 C109 34 114 26 121 28 C124 30 130 29 135 26',
+    grain: 'M103 25 C100 31 98 36 100 38 M113 30 C110 34 111 39 115 38',
+    suffix: true, delay: 845, duration: 220,
+  },
+  {
+    d: 'M140 28 C134 23 126 31 128 36 C130 42 139 32 140 28 C139 36 134 47 127 51 C122 55 118 52 122 47 C127 41 140 41 147 35',
+    grain: 'M131 30 C128 33 127 37 131 38 M138 36 C136 42 133 48 127 51',
+    suffix: true, delay: 1085, duration: 215,
+  },
+];
+---
+
+<svg class:list={['wordmark', { 'is-animated': animated }]} viewBox="0 0 152 57" role="img" aria-label="mxt.log">
+  <defs>
+    <filter id={grainId} x="0" y="0" width="152" height="57" filterUnits="userSpaceOnUse">
+      <feTurbulence type="fractalNoise" baseFrequency=".42 .65" numOctaves="2" seed="17" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" />
+      <feComponentTransfer result="density"><feFuncA type="table" tableValues=".24 .36 .68 .96 1" /></feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="density" operator="in" />
+    </filter>
+    {animated && strokes.map(({ d, delay, duration }, index) => (
+      <mask id={`brand-reveal-${index}`} x="0" y="0" width="152" height="57" maskUnits="userSpaceOnUse">
+        <path
+          class="pen-tip"
+          d={d}
+          pathLength="1"
+          fill="none"
+          stroke="white"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          style={`--stroke-delay:${delay}ms;--stroke-duration:${duration}ms`}
+        />
+      </mask>
+    ))}
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {strokes.map(({ d, width, grain, suffix }, index) => (
+      <g class:list={{ suffix }} mask={animated ? `url(#brand-reveal-${index})` : undefined}>
+        <path d={d} stroke-width={width ?? 2.35} />
+        {grain && <path d={grain} stroke-width="3.1" filter={`url(#${grainId})`} opacity=".85" />}
+      </g>
+    ))}
+    <path class="suffix flourish" stroke-width="1.2" pathLength="1" d="M12 48 C38 45 65 43 91 44 C101 44 109 44 115 42" />
+  </g>
+</svg>
+
+<style>
+  .wordmark { display: inline-block; width: var(--wordmark-width, 6.1rem); height: auto; vertical-align: middle; }
+  .suffix { stroke: color-mix(in srgb, var(--accent) 86%, currentColor); }
+  .flourish { opacity: .44; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html[data-write-brand]) .pen-tip {
+      stroke-dasharray: 1 1.6;
+      animation: write-wordmark var(--stroke-duration) cubic-bezier(.36, .1, .24, 1) var(--stroke-delay) both;
+    }
+    :global(html[data-write-brand]) .wordmark.is-animated .flourish {
+      animation: reveal-flourish 320ms ease 1180ms both;
+    }
+    :global(.brand) .flourish { stroke-dasharray: 1 1.2; stroke-dashoffset: .86; transition: stroke-dashoffset .38s ease-out; }
+    :global(.brand:hover) .flourish, :global(.brand:focus-visible) .flourish { stroke-dashoffset: 0; }
+  }
+
+  @keyframes write-wordmark {
+    from { opacity: 0; stroke-dashoffset: 1.08; }
+    10% { opacity: 1; }
+    to { opacity: 1; stroke-dashoffset: 0; }
+  }
+  @keyframes reveal-flourish {
+    from { opacity: 0; }
+    to { opacity: .44; }
+  }
+</style>

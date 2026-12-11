@@ -48,7 +48,7 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
       <div class="notes-filter-row">
         <div class="filters" aria-label="按分类筛选">
           {categories.map((category, index) => (
-            <button class:list={['filter', { active: index === 0 }]} type="button" data-note-category={category}>{category}</button>
+            <button class:list={['filter', { active: index === 0 }]} type="button" aria-pressed={index === 0 ? 'true' : 'false'} data-note-category={category}>{category}</button>
           ))}
         </div>
         <p id="notes-result-count" class="mono" aria-live="polite">显示 {notes.length} 篇</p>
@@ -102,6 +102,7 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
   </section>
 
   <script>
+    let stopNotesMotion: (() => void) | undefined;
     type SearchIndexItem = {
       id: string;
       text: string;
@@ -121,6 +122,7 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
     };
 
     const setupNotesLibrary = () => {
+      stopNotesMotion?.();
       const search = document.querySelector<HTMLInputElement>('#notes-search');
       const series = document.querySelector<HTMLSelectElement>('#notes-series');
       const tag = document.querySelector<HTMLSelectElement>('#notes-tag');
@@ -134,30 +136,64 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
 
       const params = new URL(window.location.href).searchParams;
       let selectedCategory = params.get('category') || '全部';
-      let searchIndex = new Map<string, string>();
+      let searchIndex: Map<string, string> | undefined;
+      let indexRequested = false;
+      let fades: Animation[] = [];
+      const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+      const cancelFades = () => {
+        for (const fade of fades) fade.cancel();
+        fades = [];
+      };
+      motion.addEventListener('change', cancelFades);
+      stopNotesMotion = () => {
+        cancelFades();
+        motion.removeEventListener('change', cancelFades);
+        stopNotesMotion = undefined;
+      };
       search.value = params.get('q') || '';
       if ([...series.options].some((option) => option.value === params.get('series'))) series.value = params.get('series') || '全部系列';
       if ([...tag.options].some((option) => option.value === params.get('tag'))) tag.value = params.get('tag') || '全部标签';
       if (!categoryButtons.some((button) => button.dataset.noteCategory === selectedCategory)) selectedCategory = '全部';
 
-      const applyFilters = () => {
+      const applyFilters = (animate = false) => {
         const query = normalizeSearch(search.value);
-        let visible = 0;
+        const visible: HTMLElement[] = [];
+        let resultsChanged = false;
 
-        categoryButtons.forEach((button) => button.classList.toggle('active', button.dataset.noteCategory === selectedCategory));
+        cancelFades();
+
+        categoryButtons.forEach((button) => {
+          const active = button.dataset.noteCategory === selectedCategory;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
         cards.forEach((card) => {
           const categoryMatch = selectedCategory === '全部' || card.dataset.category === selectedCategory;
           const seriesMatch = series.value === '全部系列' || card.dataset.series === series.value;
           const tagMatch = tag.value === '全部标签' || (card.dataset.tags || '').split('|').includes(tag.value);
-          const searchableText = searchIndex.get(card.dataset.noteId || '') || normalizeSearch(card.dataset.searchMeta || '');
-          const searchMatch = !query || searchableText.includes(query);
+          const searchMatch = !query
+            || Boolean(card.dataset.searchMeta?.includes(query))
+            || Boolean(searchIndex?.get(card.dataset.noteId || '')?.includes(query));
           const show = categoryMatch && seriesMatch && tagMatch && searchMatch;
-          card.hidden = !show;
-          if (show) visible += 1;
+          if (card.hidden !== !show) {
+            card.hidden = !show;
+            resultsChanged = true;
+          }
+          if (show) visible.push(card);
         });
 
-        if (resultCount) resultCount.textContent = `显示 ${visible} 篇`;
-        if (empty) empty.hidden = visible > 0;
+        if (resultCount) resultCount.textContent = `显示 ${visible.length} 篇`;
+        if (empty) empty.hidden = visible.length > 0;
+
+        if (animate && resultsChanged && motion.matches) {
+          fades = visible.map((card) => card.animate(
+            [{ opacity: .65 }, { opacity: 1 }],
+            {
+              duration: 150,
+              easing: 'cubic-bezier(.22, 1, .36, 1)',
+            },
+          ));
+        }
 
         const url = new URL(window.location.href);
         const values = { q: search.value.trim(), category: selectedCategory, series: series.value, tag: tag.value };
@@ -166,56 +202,62 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
           if (isDefault) url.searchParams.delete(key);
           else url.searchParams.set(key, value);
         });
-        window.history.replaceState({}, '', url);
+        if (url.href !== location.href) history.replaceState(history.state, '', url);
       };
 
-      const applyFiltersWithIndex = async () => {
-        const query = normalizeSearch(search.value);
-        if (query && searchIndex.size === 0) {
-          search.setAttribute('aria-busy', 'true');
-          if (resultCount) resultCount.textContent = '正在载入全文索引…';
-          searchIndex = await loadNotesSearchIndex(grid.dataset.searchSource || '');
-          search.removeAttribute('aria-busy');
-        }
+      const filterFromSearch = () => {
         applyFilters();
+        if (!normalizeSearch(search.value) || indexRequested) return;
+
+        indexRequested = true;
+        search.setAttribute('aria-busy', 'true');
+        void loadNotesSearchIndex(grid.dataset.searchSource || '').then((index) => {
+          if (!grid.isConnected) return;
+          searchIndex = index;
+          search.removeAttribute('aria-busy');
+          if (normalizeSearch(search.value)) applyFilters();
+        });
       };
 
       categoryButtons.forEach((button) => {
         button.onclick = () => {
-          selectedCategory = button.dataset.noteCategory || '全部';
-          void applyFiltersWithIndex();
+          const category = button.dataset.noteCategory || '全部';
+          if (category === selectedCategory) return;
+          selectedCategory = category;
+          applyFilters(true);
         };
       });
-      search.oninput = () => void applyFiltersWithIndex();
-      series.onchange = () => void applyFiltersWithIndex();
-      tag.onchange = () => void applyFiltersWithIndex();
+      search.oninput = filterFromSearch;
+      series.onchange = () => applyFilters(true);
+      tag.onchange = () => applyFilters(true);
       if (reset) {
         reset.onclick = () => {
           selectedCategory = '全部';
           search.value = '';
           series.value = '全部系列';
           tag.value = '全部标签';
-          applyFilters();
+          applyFilters(true);
           search.focus();
         };
       }
-      void applyFiltersWithIndex();
+      filterFromSearch();
     };
 
     document.addEventListener('astro:page-load', setupNotesLibrary);
+    document.addEventListener('astro:before-swap', () => stopNotesMotion?.());
   </script>
 
   <style>
     .notes-library { padding-top: 34px; }
     .knowledge-toolbar { display: grid; grid-template-columns: minmax(260px, 1.5fr) minmax(150px, .7fr) minmax(150px, .7fr) auto; gap: 10px; align-items: end; margin-bottom: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
     .knowledge-toolbar label > span { display: block; margin: 0 0 7px; color: var(--muted); font: .62rem 'DM Mono', monospace; letter-spacing: .08em; }
-    .knowledge-toolbar input, .knowledge-toolbar select { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: .76rem 'DM Mono', monospace; }
+    .knowledge-toolbar input, .knowledge-toolbar select { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: .76rem 'DM Mono', monospace; transition: border-color .18s ease; }
     .knowledge-toolbar input:focus, .knowledge-toolbar select:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 18%, transparent); outline-offset: 1px; }
-    .knowledge-toolbar button { height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font: .68rem 'DM Mono', monospace; cursor: pointer; }
+    .knowledge-toolbar button { height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font: .68rem 'DM Mono', monospace; cursor: pointer; transition: border-color .18s ease, color .18s ease, background-color .18s ease; }
     .knowledge-toolbar button:hover, .knowledge-toolbar button:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
     .notes-filter-row { display: flex; justify-content: space-between; gap: 20px; align-items: start; margin-bottom: 24px; }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-    .filter { border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: transparent; color: var(--muted); cursor: pointer; }
+    .filter { border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: transparent; color: var(--muted); cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
     .filter:hover, .filter.active { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
     .notes-filter-row > p { flex: 0 0 auto; margin: 7px 0 0; color: var(--muted); font-size: .68rem; }
     .note-result[hidden] { display: none; }
@@ -223,7 +265,7 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
     .note-result :global(.post-card) { height: calc(100% - 27px); }
     .note-result-head { display: flex; justify-content: space-between; gap: 12px; margin: 0 4px 8px; color: var(--muted); font-size: .62rem; letter-spacing: .06em; }
     .note-series { color: var(--accent); }
-    .note-result-head a { color: var(--muted); text-decoration: none; }
+    .note-result-head a { color: var(--muted); text-decoration: none; transition: color .18s ease; }
     .note-result-head a:hover { color: var(--accent); }
 
     @media (max-width: 820px) {

@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import '../styles/fonts.css';
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
+import BrandWordmark from '../components/BrandWordmark.astro';
 import manropeFont from '../assets/fonts/manrope-latin.woff2?url';
 import signatureFont from '../assets/fonts/homemade-apple-400.woff2?url';
 import { siteImages } from '../utils/images';
@@ -59,12 +60,12 @@ const nav = [
 ];
 const pageTransition = {
   forwards: {
-    old: { name: 'page-out-forward', duration: '180ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
-    new: { name: 'page-in-forward', duration: '360ms', easing: 'cubic-bezier(.16, 1, .3, 1)', fillMode: 'both' },
+    old: { name: 'page-out-forward', duration: '160ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
+    new: { name: 'page-in-forward', duration: '280ms', easing: 'cubic-bezier(.16, 1, .3, 1)', fillMode: 'both' },
   },
   backwards: {
-    old: { name: 'page-out-back', duration: '180ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
-    new: { name: 'page-in-back', duration: '360ms', easing: 'cubic-bezier(.16, 1, .3, 1)', fillMode: 'both' },
+    old: { name: 'page-out-back', duration: '160ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
+    new: { name: 'page-in-back', duration: '280ms', easing: 'cubic-bezier(.16, 1, .3, 1)', fillMode: 'both' },
   },
 };
 ---
@@ -108,22 +109,46 @@ const pageTransition = {
     <ClientRouter fallback="animate" />
     <script is:inline>
       (() => {
+        document.documentElement.setAttribute('data-js', '');
         let theme = 'dark';
         try {
           theme = localStorage.getItem('theme') || 'dark';
         } catch {}
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f2ec' : '#0b0d0e');
+
+        const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+        const played = new Set();
+        const playOnce = (key, element, attribute) => {
+          if (played.has(key)) return;
+          played.add(key);
+          try {
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+          } catch {}
+          if (motion.matches) element.setAttribute(attribute, '');
+        };
+
+        playOnce('mxt-brand-written', document.documentElement, 'data-write-brand');
+        document.addEventListener('astro:before-swap', (event) => {
+          const signature = event.newDocument.querySelector('[data-hero-signature]');
+          if (signature) playOnce('mxt-signature-written', signature, 'data-signature-writing');
+        });
+        motion.addEventListener('change', () => {
+          if (motion.matches) return;
+          document.documentElement.removeAttribute('data-write-brand');
+          document.querySelector('[data-hero-signature]')?.removeAttribute('data-signature-writing');
+        });
       })();
     </script>
   </head>
   <body>
     <a class="skip-link" href="#content">跳到正文</a>
-    <header class="site-header">
+    <header class="site-header" transition:name="site-header" transition:animate="none">
       <div class="shell nav-wrap">
         <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
           <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" decoding="async" /></span>
-          <span>mxt<span class="accent">.log</span></span>
+          <BrandWordmark placement="header" />
         </a>
         <nav aria-label="主导航">
           {nav.map((item) => (
@@ -145,7 +170,10 @@ const pageTransition = {
     <footer class="site-footer">
       <div class="shell footer-grid">
         <div>
-          <a class="brand" href={withBase('/')}><span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" loading="lazy" decoding="async" /></span><span>mxt<span class="accent">.log</span></span></a>
+          <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
+            <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" loading="lazy" decoding="async" /></span>
+            <BrandWordmark placement="footer" />
+          </a>
           <p>持续学习，持续复盘，持续输出。</p>
         </div>
         <div class="footer-links">
@@ -215,6 +243,9 @@ const pageTransition = {
       };
 
       document.addEventListener('astro:before-swap', (event) => {
+        event.newDocument.documentElement.setAttribute('data-js', '');
+        event.newDocument.documentElement.setAttribute('data-spa-nav', '');
+        event.newDocument.documentElement.removeAttribute('data-write-brand');
         let storedTheme = 'dark';
         try {
           storedTheme = localStorage.getItem('theme') || 'dark';

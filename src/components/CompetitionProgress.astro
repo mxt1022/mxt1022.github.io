@@ -13,6 +13,9 @@ interface Props {
 
 const { title, platform, progress, href, compact = false } = Astro.props;
 const submissions = [...progress.submissions].sort((a, b) => a.time.valueOf() - b.time.valueOf());
+const hasRail = submissions.length > 1;
+const segmentDuration = Math.min(480, 1600 / Math.max(1, submissions.length - 1));
+const timelineKey = (href ?? Astro.url.pathname).replace(/\/$/, '');
 const firstScore = submissions[0].score;
 const latestScore = submissions.at(-1)?.score ?? firstScore;
 const scores = submissions.map((submission) => submission.score);
@@ -62,14 +65,28 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
     </dl>
   )}
 
-  <ol class="submission-timeline">
+  <ol class="submission-timeline" data-pencil-timeline={hasRail ? timelineKey : undefined} data-pencil-state={hasRail ? 'waiting' : undefined}>
     {submissions.map((submission, index) => {
       const previous = submissions[index - 1];
       const rawDelta = previous ? submission.score - previous.score : 0;
       const effectiveDelta = progress.goal === 'lower' ? -rawDelta : rawDelta;
       return (
         <li class="submission-item">
-          <div class="submission-rail" aria-hidden="true"><span>{String(index + 1).padStart(2, '0')}</span></div>
+          <div class="submission-rail" aria-hidden="true">
+            {index < submissions.length - 1 && (
+              <svg
+                class="submission-pencil"
+                data-last-segment={index === submissions.length - 2 ? '' : undefined}
+                viewBox="0 0 8 100"
+                preserveAspectRatio="none"
+                style={`--pencil-delay: ${index * segmentDuration}ms; --pencil-duration: ${segmentDuration}ms`}
+              >
+                <path class="pencil-body" d="M4 0 C4.3 8 3.1 19 3.5 31 S4.9 49 4 61 S3.2 79 4.5 88 Q4.9 93 4 100 C4.6 90 2.7 81 2.9 73 C2.9 60 4.3 56 3.7 45 S2.2 28 3 18 Q3.7 8 4 0Z" />
+                <path class="pencil-grain" d="M4 4 C3.3 15 2.5 28 3.2 35 S4.8 48 3.8 61 S3.1 76 4.1 86 Q4.9 93 4 98" vector-effect="non-scaling-stroke" />
+              </svg>
+            )}
+            <span>{String(index + 1).padStart(2, '0')}</span>
+          </div>
           <div class="submission-content">
             <div class="submission-heading">
               <div>
@@ -94,6 +111,62 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
   </ol>
 </article>
 
+<script>
+  const drawnTimelines = new Set<string>();
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  let observer: IntersectionObserver | undefined;
+
+  document.addEventListener('astro:page-load', () => {
+    observer?.disconnect();
+    const timelines = document.querySelectorAll<HTMLOListElement>('[data-pencil-timeline]');
+    if (!('IntersectionObserver' in window)) {
+      timelines.forEach((timeline) => { timeline.dataset.pencilState = 'done'; });
+      return;
+    }
+
+    observer = new IntersectionObserver((entries, timelineObserver) => {
+      for (const entry of entries) {
+        const timeline = entry.target as HTMLOListElement;
+        const key = timeline.dataset.pencilTimeline;
+        if (!key || !entry.isIntersecting || entry.intersectionRect.height === 0) continue;
+
+        timeline.dataset.pencilState = motion.matches && !drawnTimelines.has(key) ? 'drawing' : 'done';
+        drawnTimelines.add(key);
+        timelineObserver.unobserve(timeline);
+      }
+    }, { rootMargin: '-12% 0px -12% 0px' });
+
+    for (const timeline of timelines) {
+      const key = timeline.dataset.pencilTimeline;
+      if (!key) continue;
+      if (drawnTimelines.has(key)) {
+        timeline.dataset.pencilState = 'done';
+        continue;
+      }
+      timeline.dataset.pencilState = 'waiting';
+      observer.observe(timeline);
+    }
+  });
+
+  document.addEventListener('astro:before-swap', () => observer?.disconnect());
+  const finishDrawing = (container: ParentNode) => {
+    container.querySelectorAll<HTMLElement>('[data-pencil-state="drawing"]').forEach((timeline) => {
+      timeline.dataset.pencilState = 'done';
+    });
+  };
+  document.addEventListener('animationend', (event) => {
+    if (!(event.target instanceof SVGSVGElement) || !event.target.matches('.submission-pencil[data-last-segment]')) return;
+    const timeline = event.target.closest<HTMLElement>('[data-pencil-state="drawing"]');
+    if (timeline) timeline.dataset.pencilState = 'done';
+  });
+  document.addEventListener('toggle', (event) => {
+    if (event.target instanceof HTMLDetailsElement && !event.target.open) finishDrawing(event.target);
+  }, true);
+  motion.addEventListener('change', () => {
+    if (!motion.matches) finishDrawing(document);
+  });
+</script>
+
 <style>
   .progress-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
   .progress-card.compact { border: 0; border-radius: 0; background: var(--surface-2); }
@@ -113,11 +186,30 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
   .progress-stats dd { margin: 5px 0 0; color: var(--muted); font-size: .7rem; }
   .submission-timeline { margin: 0; padding: 8px clamp(24px, 4vw, 36px) 18px; list-style: none; }
   .submission-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; }
-  .submission-rail { position: relative; display: flex; justify-content: center; padding-top: 30px; }
-  .submission-rail::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line); }
-  .submission-item:first-child .submission-rail::before { top: 40px; }
-  .submission-item:last-child .submission-rail::before { bottom: calc(100% - 40px); }
-  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-accent); font: .64rem 'DM Mono', monospace; }
+  .submission-rail { --node-top: 30px; --node-size: 28px; position: relative; display: flex; justify-content: center; padding-top: var(--node-top); }
+  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: var(--node-size); height: var(--node-size); border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-accent); font: .64rem 'DM Mono', monospace; }
+  .submission-pencil {
+    position: absolute;
+    top: calc(var(--node-top) + var(--node-size) / 2);
+    left: 50%;
+    width: 8px;
+    height: 100%;
+    color: var(--accent);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .pencil-body { fill: currentColor; opacity: .67; }
+  .pencil-grain { fill: none; stroke: currentColor; stroke-width: .9; stroke-dasharray: 1 1.8 4 1 2 .8 3 2.3; stroke-linecap: round; opacity: .48; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html[data-js]) [data-pencil-state='waiting'] .submission-pencil { clip-path: inset(0 0 100% 0); }
+    [data-pencil-state='drawing'] .submission-pencil {
+      animation: draw-submission-rail var(--pencil-duration) linear var(--pencil-delay) both;
+    }
+  }
+  @keyframes draw-submission-rail {
+    from { clip-path: inset(0 0 100% 0); }
+    to { clip-path: inset(0 0 0% 0); }
+  }
   .submission-content { padding: 24px 0; border-bottom: 1px solid var(--line); }
   .submission-item:last-child .submission-content { border-bottom: 0; }
   .submission-heading { display: flex; justify-content: space-between; gap: 24px; align-items: start; }

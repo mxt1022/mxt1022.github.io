@@ -1,0 +1,234 @@
+---
+const strokes = [
+  // The filled outlines carry the pressure changes. The centerlines only reveal the ink in pen order.
+  { // m
+    pen: 'M9 71 C15 69 23 48 30 44 C39 39 27 71 22 77 C31 65 46 47 52 51 C59 54 52 67 47 75 C57 65 70 48 78 53 C85 57 73 69 77 72 C82 77 90 70 96 62',
+    ink: 'M8 72 C16 66 22 47 30 43 C39 38 37 49 29 67 C38 58 46 48 51 49 C60 48 60 57 54 67 C64 56 73 48 78 51 C87 52 85 59 80 68 C77 75 85 73 95 62 C92 69 87 75 82 76 C74 79 68 75 73 66 C76 61 81 55 76 54 C69 54 56 69 49 77 C46 80 43 80 43 76 C44 71 50 62 51 57 C53 51 49 52 44 56 C37 61 28 72 24 79 C22 82 18 82 19 78 C21 73 29 57 32 48 C34 42 29 45 25 51 C19 60 14 70 8 72 Z',
+    lift: 220, duration: 360, pace: 'linear(0, .27 20%, .39 43%, .70 65%, .79 82%, 1)', layer: 0,
+  },
+  { // x, two crossing strokes
+    pen: 'M95 62 C99 54 100 47 104 47 C111 47 100 66 105 71 C110 76 122 65 129 57',
+    ink: 'M94 64 C98 57 98 47 103 46 C111 43 110 54 107 61 C102 74 109 74 118 66 C122 63 126 59 130 56 C127 63 119 71 113 74 C105 79 99 76 100 69 C100 62 105 53 104 49 C103 47 102 54 99 58 C98 61 96 63 94 64 Z',
+    lift: 10, duration: 155, layer: 1,
+  },
+  {
+    pen: 'M120 43 C114 52 105 59 95 68 C90 72 87 76 85 81',
+    ink: 'M121 42 C117 52 108 58 97 69 C91 75 87 79 84 82 C86 75 91 70 95 66 C106 55 115 50 121 42 Z',
+    lift: 34, duration: 90, layer: 2,
+  },
+  { // t, a tall loop and a low exit stroke
+    pen: 'M125 60 C133 46 150 14 154 13 C164 12 151 34 138 48 C126 61 122 71 129 74 C136 77 148 68 160 58',
+    ink: 'M124 61 C131 49 146 15 153 12 C160 8 161 16 155 27 C151 36 145 43 139 51 C131 61 126 70 130 72 C137 76 150 66 161 57 C153 67 139 79 129 77 C117 76 122 62 134 49 C143 39 151 26 155 17 C159 6 150 19 146 27 C139 39 132 53 124 61 Z',
+    lift: 38, duration: 245, layer: 0,
+  },
+  {
+    pen: 'M120 41 C135 43 146 32 174 32',
+    ink: 'M119 41 C134 42 147 32 165 31 C169 31 172 32 175 31 C170 34 167 33 163 34 C148 35 132 46 119 41 Z',
+    lift: 40, duration: 105, layer: 3,
+  },
+  { // 1
+    pen: 'M158 53 C169 48 183 36 192 27 C188 40 178 60 174 70 C172 75 174 76 178 75',
+    ink: 'M156 53 C167 48 180 37 190 27 C192 24 196 24 195 29 C191 42 181 59 177 71 C176 74 177 75 179 74 C177 79 170 78 170 73 C171 63 183 43 188 33 C175 45 164 53 156 53 Z',
+    lift: 56, duration: 170, layer: 1,
+  },
+  { // 0
+    pen: 'M230 30 C235 22 223 25 213 33 C199 45 192 60 201 66 C210 72 224 60 232 45 C237 35 235 29 230 30',
+    ink: 'M229 31 C234 24 225 26 216 33 C207 41 199 53 200 60 C201 67 209 67 216 61 C226 53 237 35 229 31 Z M231 26 C239 26 240 35 234 47 C229 58 218 69 208 70 C197 73 192 67 194 58 C196 47 206 35 216 29 C224 23 230 22 231 26 Z',
+    lift: 30, duration: 215, pace: 'linear', layer: 0,
+  },
+  { // first 2 ends with a short, raised flick
+    pen: 'M244 41 C248 30 270 21 278 26 C289 33 260 54 245 62 C237 67 245 71 252 67 C261 63 265 56 272 57 C277 58 281 60 290 55',
+    ink: 'M243 42 C245 33 259 25 269 23 C280 20 286 26 282 35 C277 45 259 56 247 63 C242 66 244 69 249 67 C258 63 265 55 271 55 C279 54 280 60 291 54 C283 62 279 60 272 58 C266 58 259 68 250 70 C240 73 235 68 242 62 C252 54 271 43 277 33 C282 23 270 25 262 29 C254 32 248 37 243 42 Z',
+    lift: 30, duration: 210, layer: 1,
+  },
+  { // second 2 opens wider and leads out of the signature
+    pen: 'M293 37 C301 27 314 20 323 21 C334 23 329 34 317 44 C307 53 296 60 291 63 C309 58 325 55 336 60 C344 63 353 60 362 52',
+    ink: 'M292 38 C298 28 312 19 321 19 C333 17 337 24 330 34 C323 45 308 55 300 60 C311 57 326 54 334 57 C344 61 353 60 363 51 C355 62 346 65 337 63 C322 59 308 63 297 66 C289 68 287 65 290 62 C299 55 322 41 326 28 C329 22 324 22 319 23 C310 24 299 31 292 38 Z',
+    lift: 20, duration: 205, layer: 0,
+  },
+  { // a faint test stroke before the longer sweep
+    pen: 'M39 98 Q55 93 75 92',
+    ink: 'M38 98 C47 94 60 91 76 92 C62 92 49 96 38 98 Z',
+    lift: 62, duration: 75, opacity: .44, layer: 1,
+  },
+  {
+    pen: 'M64 100 C115 91 163 83 207 84 C249 84 307 78 357 82',
+    ink: 'M62 100 C106 91 166 81 207 82 C251 82 307 77 339 79 C348 79 354 80 358 82 C321 79 261 84 207 85 C166 84 112 93 62 100 Z',
+    lift: 30, duration: 215, accent: true, layer: 3,
+  },
+];
+
+let elapsed = 0;
+const timedStrokes = strokes.map((stroke, index) => {
+  const delay = elapsed + stroke.lift;
+  elapsed = delay + stroke.duration;
+  return { ...stroke, delay, last: index === strokes.length - 1 };
+});
+
+// Group spatially disjoint strokes into 4 static filtered layers so each mask reveals
+// pre-filtered graphite ink in real time without re-evaluating the filter on every frame.
+const layers = [0, 1, 2, 3].map((layerIndex) =>
+  timedStrokes.filter((stroke) => stroke.layer === layerIndex)
+);
+---
+
+<div class="hero-signature" data-hero-signature>
+  <svg class="signature-mark" viewBox="0 0 374 111" role="img" aria-label="mxt1022 手写签名">
+    <defs>
+      <filter id="hero-signature-graphite" filterUnits="userSpaceOnUse" x="0" y="0" width="374" height="111" color-interpolation-filters="sRGB">
+        <!-- Erode the alpha to find the thicker marks. Thin lifts keep their original outline. -->
+        <feTurbulence type="fractalNoise" baseFrequency=".27 .45" numOctaves="2" seed="17" result="edge-noise" />
+        <feDisplacementMap in="SourceGraphic" in2="edge-noise" scale="1.35" xChannelSelector="R" yChannelSelector="G" result="rough-strokes" />
+        <feMorphology in="SourceAlpha" operator="erode" radius="1 .8" />
+        <feGaussianBlur stdDeviation=".57" result="heavy-pressure" />
+        <feTurbulence type="fractalNoise" baseFrequency=".56 .92" numOctaves="2" seed="23" result="paper-grain" />
+        <feColorMatrix in="paper-grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" />
+        <feComponentTransfer result="graphite-density">
+          <feFuncA type="table" tableValues=".22 .28 .53 .97 1 1" />
+        </feComponentTransfer>
+        <feComposite in="rough-strokes" in2="graphite-density" operator="in" result="grain" />
+        <feComposite in="grain" in2="heavy-pressure" operator="in" result="heavy-grain" />
+        <feComposite in="rough-strokes" in2="heavy-pressure" operator="out" />
+        <feComposite in2="heavy-grain" operator="arithmetic" k2="1" k3="1" />
+      </filter>
+      <linearGradient id="hero-signature-ink">
+        <stop offset="0" stop-color="var(--accent)" stop-opacity=".55" />
+        <stop offset=".48" stop-color="var(--accent)" />
+        <stop offset="1" stop-color="var(--accent)" stop-opacity=".48" />
+      </linearGradient>
+      {layers.map((layerStrokes, layerIndex) => (
+        <mask id={`signature-layer-${layerIndex}`} maskUnits="userSpaceOnUse" x="0" y="0" width="374" height="111">
+          {layerStrokes.map(({ pen, delay, duration, pace, last }) => (
+            <path
+              class="pen-tip"
+              data-last-stroke={last ? '' : undefined}
+              pathLength="1"
+              d={pen}
+              fill="none"
+              stroke="white"
+              stroke-width="14"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              style={`--delay: ${delay}ms; --duration: ${duration}ms${pace ? `; --pace: ${pace}` : ''}`}
+            />
+          ))}
+        </mask>
+      ))}
+    </defs>
+    {layers.map((layerStrokes, layerIndex) => (
+      <g mask={`url(#signature-layer-${layerIndex})`} aria-hidden="true">
+        <g filter="url(#hero-signature-graphite)">
+          {layerStrokes.map(({ ink, accent, opacity }) => (
+            <path
+              d={ink}
+              fill={accent ? 'url(#hero-signature-ink)' : 'currentColor'}
+              fill-rule="evenodd"
+              opacity={opacity}
+            />
+          ))}
+        </g>
+      </g>
+    ))}
+  </svg>
+  <div class="signature-meta">
+    <span class="signature-note" lang="en">keep iterating</span>
+    <button type="button" data-replay-signature aria-label="重播签名动画" title="重播签名动画">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 8a6.3 6.3 0 1 1 .7 6M4 8V3.7M4 8h4.2" />
+      </svg>
+    </button>
+  </div>
+</div>
+<script is:inline>
+  (() => {
+    const signature = document.currentScript?.previousElementSibling;
+    if (!(signature instanceof HTMLElement) || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    try {
+      if (sessionStorage.getItem('mxt-signature-written')) return;
+      sessionStorage.setItem('mxt-signature-written', '1');
+    } catch {}
+    signature.setAttribute('data-signature-writing', '');
+  })();
+</script>
+
+<style>
+  .hero-signature { width: min(100%, 344px); margin-top: 32px; }
+  .signature-mark { display: block; width: 100%; height: auto; color: color-mix(in srgb, var(--text) 93%, var(--muted)); }
+  .signature-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 8px 0 16px;
+    color: var(--muted);
+  }
+  .signature-note {
+    display: inline-block;
+    padding-block: .12em;
+    font: 400 .9rem/1.55 'Homemade Apple', 'Segoe Print', cursive;
+    transform: rotate(-3deg);
+    transform-origin: left center;
+  }
+  button {
+    display: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color .18s ease, color .18s ease, transform .18s ease;
+  }
+  button svg { width: 16px; height: 16px; }
+  button:hover { background: var(--surface-2); color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .signature-meta { min-height: 36px; }
+    button:active { transform: scale(.92); }
+    [data-signature-writing] .pen-tip {
+      stroke-dasharray: 1 1.5;
+      animation: write-ink var(--duration) var(--pace, cubic-bezier(.32, .05, .25, 1)) var(--delay) both;
+    }
+    [data-replay-ready] button { display: grid; }
+  }
+
+  @keyframes write-ink {
+    from { opacity: 0; stroke-dashoffset: 1.08; }
+    8% { opacity: 1; }
+    to { opacity: 1; stroke-dashoffset: 0; }
+  }
+</style>
+
+<script>
+  document.addEventListener('astro:page-load', () => {
+    const signature = document.querySelector<HTMLElement>('[data-hero-signature]');
+    const mark = signature?.querySelector<SVGSVGElement>('.signature-mark');
+    const replay = signature?.querySelector<HTMLButtonElement>('[data-replay-signature]');
+    if (!signature || !mark || !replay || signature.hasAttribute('data-replay-ready')) return;
+
+    mark.addEventListener('animationend', (event) => {
+      if (event.target instanceof Element && event.target.hasAttribute('data-last-stroke')) {
+        signature.removeAttribute('data-signature-writing');
+      }
+    });
+    replay.addEventListener('click', () => {
+      if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+      if (signature.hasAttribute('data-signature-writing')) {
+        for (const animation of mark.getAnimations({ subtree: true })) {
+          animation.currentTime = 0;
+          animation.play();
+        }
+      } else {
+        signature.setAttribute('data-signature-writing', '');
+      }
+      replay.querySelector('svg')?.animate(
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }],
+        { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+      );
+    });
+    signature.setAttribute('data-replay-ready', '');
+  });
+</script>

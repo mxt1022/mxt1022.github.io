@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import HeroSignature from '../components/HeroSignature.astro';
 import PostCard from '../components/PostCard.astro';
 import { withBase } from '../utils/site';
 
@@ -24,12 +25,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
           <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <span aria-hidden="true">→</span></a>
           <a class="button" href={withBase('/contests/')}>查看竞赛经历</a>
         </div>
-        <div class="hero-signature" role="img" aria-label="mxt1022 签名">
-          <div class="signature-mark" aria-hidden="true">
-            <span class="signature-reveal"><span class="signature-word">mxt1022</span></span>
-          </div>
-          <span class="signature-caption" aria-hidden="true">SIGNED / KEEP ITERATING</span>
-        </div>
+        <HeroSignature />
       </div>
       <aside class="hero-panel" aria-label="博客概览">
         <div class="panel-top"><i></i><i></i><i></i></div>
@@ -132,7 +128,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
   .recent-output-heading { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: end; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   .recent-output-heading .eyebrow { grid-column: 1 / -1; }
   .recent-output-heading h3 { margin: 0; font-size: 1.25rem; }
-  .recent-output-heading a { color: var(--muted); font-size: .76rem; text-decoration: none; }
+  .recent-output-heading a { color: var(--muted); font-size: .76rem; text-decoration: none; transition: color .18s ease; }
   .recent-output-heading a:hover { color: var(--accent); }
   .recent-output-group .post-grid { grid-template-columns: 1fr; }
 

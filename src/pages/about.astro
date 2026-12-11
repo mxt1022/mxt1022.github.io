@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import BrandWordmark from '../components/BrandWordmark.astro';
 import { imageUrl, siteImages } from '../utils/images';
 import { withBase } from '../utils/site';
 
@@ -44,7 +45,7 @@ const contentMap = [
           decoding="async"
         />
         <span class="eyebrow">ABOUT THE SITE</span>
-        <h2>mxt.log</h2>
+        <h2 class="profile-wordmark" aria-label="mxt.log"><BrandWordmark placement="about" /></h2>
         <p>一个用于整理学习记录、竞赛实验和项目复盘的长期技术博客。</p>
         <div class="footer-links">
           <a href={withBase('/profile/')}>个人主页 →</a>
@@ -106,3 +107,7 @@ const contentMap = [
     </div>
   </section>
 </Layout>
+
+<style>
+  .profile-wordmark { --wordmark-width: 9rem; }
+</style>

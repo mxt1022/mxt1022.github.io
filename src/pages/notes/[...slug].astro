@@ -94,13 +94,40 @@ const noteBreadcrumbs = createBreadcrumbSchema([
 
   <div class:list={['article-layout', 'shell', { 'without-toc': toc.length === 0 }]}>
     {toc.length > 0 && (
-      <aside class="article-toc" aria-label="文章目录">
-        <span class="eyebrow">ON THIS PAGE</span>
-        <nav>
+      <aside class="article-toc">
+        <svg class="toc-defs" width="0" height="0" aria-hidden="true">
+          <defs>
+            <filter id="toc-graphite" x="-2" y="-2" width="44" height="10" filterUnits="userSpaceOnUse">
+              <feTurbulence type="fractalNoise" baseFrequency=".52 .85" numOctaves="2" seed="23" />
+              <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" />
+              <feComponentTransfer result="density"><feFuncA type="table" tableValues=".24 .4 .65 .97 1" /></feComponentTransfer>
+              <feComposite in="SourceGraphic" in2="density" operator="in" />
+            </filter>
+            <g id="toc-pencil-stroke" fill="currentColor">
+              <path opacity=".79" d="M1 4.6 C9 3.8 17 1.8 26 2.2 C32 2.4 36 1.7 39 1.8 C36 2.4 32 3 26 2.9 C17 2.6 10 4.4 1 4.6Z" />
+              <path filter="url(#toc-graphite)" d="M4 4.9 C12 3.5 19 1.3 28 1.5 C33 1.7 35 1.3 37 1.6 C32 2.8 29 2.5 26 2.6 C18 2.6 12 4.4 4 4.9Z" />
+            </g>
+          </defs>
+        </svg>
+        <details class="article-toc-disclosure" open>
+        <summary class="article-toc-summary">
+          <span class="eyebrow">文章目录</span>
+          <span class="article-toc-current">
+            <span data-toc-current></span>
+            <svg viewBox="0 0 40 6" aria-hidden="true"><use href="#toc-pencil-stroke" /></svg>
+          </span>
+        </summary>
+        <nav aria-label="文章目录" data-article-toc>
           {toc.map((heading) => (
-            <a class:list={{ nested: heading.depth === 3 }} href={`#${heading.slug}`}>{heading.text}</a>
+            <a class:list={{ nested: heading.depth === 3 }} href={`#${encodeURIComponent(heading.slug)}`} data-heading={heading.slug}>
+              <span>{heading.text}</span>
+            </a>
           ))}
+          <svg class="toc-pencil" viewBox="0 0 40 6" preserveAspectRatio="none" aria-hidden="true">
+            <use href="#toc-pencil-stroke" />
+          </svg>
         </nav>
+        </details>
       </aside>
     )}
     <article class="prose"><Content /></article>
@@ -131,32 +158,164 @@ const noteBreadcrumbs = createBreadcrumbSchema([
   )}
 
   <script>
-    let readingProgressCleanup: (() => void) | undefined;
+    let readingCleanup: (() => void) | undefined;
 
-    const setupReadingProgress = () => {
-      readingProgressCleanup?.();
+    const setupArticleReading = () => {
+      readingCleanup?.();
       const bar = document.querySelector<HTMLElement>('#reading-progress-bar');
-      const article = document.querySelector<HTMLElement>('.article-layout .prose');
-      if (!bar || !article) return;
+      const layout = document.querySelector<HTMLElement>('.article-layout');
+      const article = layout?.querySelector<HTMLElement>('.prose');
+      if (!bar || !layout || !article) return;
 
-      const update = () => {
-        const start = article.offsetTop - window.innerHeight * 0.2;
-        const distance = Math.max(1, article.offsetHeight - window.innerHeight * 0.6);
-        const progress = Math.min(1, Math.max(0, (window.scrollY - start) / distance));
-        bar.style.transform = `scaleX(${progress})`;
+      const nav = layout.querySelector<HTMLElement>('[data-article-toc]');
+      const marker = nav?.querySelector<SVGSVGElement>('.toc-pencil');
+      const disclosure = nav?.closest<HTMLDetailsElement>('details');
+      const summary = disclosure?.querySelector<HTMLElement>('summary');
+      const currentLabel = summary?.querySelector<HTMLElement>('[data-toc-current]');
+      const header = document.querySelector<HTMLElement>('.site-header');
+      const desktopQuery = window.matchMedia('(min-width: 821px)');
+      const entries = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('[data-heading]') ?? []).flatMap((link) => {
+        const heading = document.getElementById(link.dataset.heading ?? '');
+        const label = link.querySelector('span');
+        return heading && label && article.contains(heading) ? [{ heading, link, label }] : [];
+      });
+      let active: (typeof entries)[number] | undefined;
+      let articleTop = 0;
+      let articleHeight = 0;
+      let headerHeight = 0;
+      let mobileTocHeight = 0;
+      let markerPositioned = false;
+      let pendingForceMarker = false;
+      let frame = 0;
+      let readyFrame = 0;
+
+      const setTocMode = () => {
+        if (disclosure) disclosure.open = desktopQuery.matches;
       };
 
-      window.addEventListener('scroll', update, { passive: true });
-      window.addEventListener('resize', update);
+      const measure = () => {
+        articleTop = article.offsetTop;
+        articleHeight = article.offsetHeight;
+        headerHeight = header?.offsetHeight ?? 0;
+        mobileTocHeight = desktopQuery.matches ? 0 : (summary?.offsetHeight ?? 0);
+        layout.style.setProperty('--article-header-height', `${headerHeight}px`);
+        layout.style.setProperty('--article-anchor-offset', `${headerHeight + mobileTocHeight + 28}px`);
+      };
+
+      const update = () => {
+        frame = 0;
+        const forceMarker = pendingForceMarker;
+        pendingForceMarker = false;
+
+        // Read phase: gather all layout metrics before mutating DOM.
+        const scrollY = window.scrollY;
+        const viewportHeight = window.innerHeight;
+        const start = articleTop - viewportHeight * 0.2;
+        const distance = Math.max(1, articleHeight - viewportHeight * 0.6);
+        const progress = Math.min(1, Math.max(0, (scrollY - start) / distance));
+
+        let next: (typeof entries)[number] | undefined;
+        let nextBox: { x: number; y: number; scale: number } | undefined;
+
+        if (nav && marker && entries.length) {
+          // Use the upper reading area rather than the header edge so late font reflow
+          // after an anchor jump does not immediately select the preceding section.
+          const readingLine = headerHeight + mobileTocHeight + Math.min(120, Math.max(48, viewportHeight * 0.16));
+          const atPageEnd = scrollY > 0 && Math.ceil(scrollY + viewportHeight) >= document.documentElement.scrollHeight;
+          next = atPageEnd ? entries.at(-1) : entries.findLast(({ heading }) => heading.getBoundingClientRect().top <= readingLine);
+
+          if (next && disclosure?.open && (next !== active || forceMarker)) {
+            const origin = nav.getBoundingClientRect();
+            const lastLine = Array.from(next.label.getClientRects()).at(-1);
+            if (lastLine) {
+              nextBox = {
+                x: lastLine.left - origin.left - nav.clientLeft + nav.scrollLeft,
+                y: lastLine.bottom - origin.top - nav.clientTop + nav.scrollTop - 1,
+                scale: Math.max(0.15, Math.min(1, lastLine.width / 40)),
+              };
+            }
+          }
+        }
+
+        // Write phase: apply styles without triggering forced synchronous layout.
+        bar.style.transform = `scaleX(${progress})`;
+
+        if (!nav || !marker || !entries.length) return;
+        if (next !== active) {
+          active?.link.removeAttribute('aria-current');
+          next?.link.setAttribute('aria-current', 'location');
+          active = next;
+          if (currentLabel) currentLabel.textContent = next?.label.textContent?.trim() ?? '';
+        }
+
+        if (next && nextBox) {
+          marker.style.setProperty('--pencil-x', `${nextBox.x}px`);
+          marker.style.setProperty('--pencil-y', `${nextBox.y}px`);
+          marker.style.setProperty('--pencil-scale', String(nextBox.scale));
+          if (!markerPositioned) {
+            marker.classList.add('is-visible');
+            markerPositioned = true;
+            cancelAnimationFrame(readyFrame);
+            readyFrame = requestAnimationFrame(() => marker.classList.add('is-ready'));
+          }
+        } else if ((!next || !disclosure?.open) && markerPositioned) {
+          cancelAnimationFrame(readyFrame);
+          marker.classList.remove('is-visible', 'is-ready');
+          markerPositioned = false;
+        }
+      };
+
+      const scheduleUpdate = (forceMarker = false) => {
+        if (forceMarker) pendingForceMarker = true;
+        if (!frame) frame = requestAnimationFrame(update);
+      };
+      const handleScroll = () => scheduleUpdate(false);
+      const handleRelayout = () => {
+        measure();
+        scheduleUpdate(true);
+      };
+      const handleBreakpoint = () => {
+        setTocMode();
+        handleRelayout();
+      };
+      const handleTocClick = (event: MouseEvent) => {
+        if (!desktopQuery.matches && event.target instanceof Element && event.target.closest('[data-heading]')
+          && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && disclosure) {
+          disclosure.open = false;
+        }
+      };
+      const resize = new ResizeObserver(handleRelayout);
+      resize.observe(article);
+      if (nav) resize.observe(nav);
+      if (header) resize.observe(header);
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      window.addEventListener('resize', handleRelayout);
+      window.addEventListener('hashchange', handleRelayout);
+      desktopQuery.addEventListener('change', handleBreakpoint);
+      disclosure?.addEventListener('toggle', handleRelayout);
+      nav?.addEventListener('click', handleTocClick);
+      setTocMode();
+      measure();
+      pendingForceMarker = true;
       update();
-      readingProgressCleanup = () => {
-        window.removeEventListener('scroll', update);
-        window.removeEventListener('resize', update);
+      readingCleanup = () => {
+        cancelAnimationFrame(frame);
+        cancelAnimationFrame(readyFrame);
+        resize.disconnect();
+        window.removeEventListener('scroll', handleScroll);
+        window.removeEventListener('resize', handleRelayout);
+        window.removeEventListener('hashchange', handleRelayout);
+        desktopQuery.removeEventListener('change', handleBreakpoint);
+        disclosure?.removeEventListener('toggle', handleRelayout);
+        nav?.removeEventListener('click', handleTocClick);
       };
     };
 
-    document.addEventListener('astro:page-load', setupReadingProgress);
-    document.addEventListener('astro:before-swap', () => readingProgressCleanup?.());
+    document.addEventListener('astro:page-load', setupArticleReading);
+    document.addEventListener('astro:before-swap', () => {
+      readingCleanup?.();
+      readingCleanup = undefined;
+    });
   </script>
 
   <style>

@@ -50,7 +50,8 @@ const algorithmExperiences = experiences.filter((entry) => entry.data.type === '
               </div>
               <span class="timeline-fold-label">
                 <span class="when-closed">展开复盘</span>
-                <span class="when-open">收起复盘</span> ↓
+                <span class="when-open">收起复盘</span>
+                <i aria-hidden="true">↓</i>
               </span>
             </summary>
             <div class="timeline-detail">
@@ -75,11 +76,13 @@ const algorithmExperiences = experiences.filter((entry) => entry.data.type === '
   .timeline-item::-webkit-details-marker { display: none; }
   .timeline-meta { color: var(--muted); font: .8rem/1.8 'DM Mono', monospace; }
   .timeline-item h3 { margin: 0 0 10px; font-size: clamp(1.35rem, 3vw, 2rem); }
-  .timeline-fold-label { position: absolute; right: 0; bottom: 36px; color: var(--muted); font: .64rem 'DM Mono', monospace; }
+  .timeline-fold-label { position: absolute; right: 0; bottom: 36px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: .64rem 'DM Mono', monospace; transition: color .18s ease; }
+  .timeline-fold-label i { display: inline-block; font-style: normal; transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
   .timeline-fold-label .when-open { display: none; }
   .timeline-entry[open] .when-open { display: inline; }
   .timeline-entry[open] .when-closed { display: none; }
   .timeline-entry[open] .timeline-fold-label { color: var(--accent); }
+  .timeline-entry[open] .timeline-fold-label i { transform: rotate(180deg); }
   .timeline-detail { margin-left: 220px; padding: 0 0 34px; }
   .timeline-detail p { max-width: 760px; margin: 0 0 16px; color: var(--muted); }
   .timeline-detail .text-link { display: inline-flex; margin-top: 18px; }
