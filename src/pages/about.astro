@@ -4,17 +4,49 @@ import BrandWordmark from '../components/BrandWordmark.astro';
 import { imageUrl, siteImages } from '../utils/images';
 import { withBase } from '../utils/site';
 
-const techStack = [
-  { name: 'C++', category: '语言', slug: 'cplusplus', color: '00599C' },
-  { name: 'Python', category: '语言', slug: 'python', color: '3776AB' },
-  { name: 'Java', category: '语言', slug: 'openjdk', color: 'ED8B00' },
-  { name: 'TypeScript', category: '语言', slug: 'typescript', color: '3178C6' },
-  { name: 'PyTorch', category: 'AI / ML', slug: 'pytorch', color: 'EE4C2C' },
-  { name: 'TensorFlow', category: 'AI / ML', slug: 'tensorflow', color: 'FF6F00' },
-  { name: 'scikit-learn', category: 'AI / ML', slug: 'scikitlearn', color: 'F7931E' },
-  { name: 'Astro', category: 'Web', slug: 'astro', color: 'BC52EE' },
-  { name: 'Git', category: '工具', slug: 'git', color: 'F05032' },
-  { name: 'Linux', category: '工具', slug: 'linux', color: 'FCC624' },
+const siteStack = [
+  {
+    name: 'Astro 7',
+    category: '静态站点框架',
+    slug: 'astro',
+    color: 'BC52EE',
+    detail: '负责静态构建（SSG）、Content Collections 内容集合管理与 View Transitions 页面过渡。',
+  },
+  {
+    name: 'TypeScript',
+    category: '类型与交互脚本',
+    slug: 'typescript',
+    color: '3178C6',
+    detail: '驱动内容 Schema 校验、构建期工具函数，以及站内检索、Canvas 折线图与阅读目录交互。',
+  },
+  {
+    name: 'Markdown · KaTeX · Shiki',
+    category: '正文与公式渲染',
+    icon: 'markdown',
+    color: '14B8A6',
+    detail: '通过 Unified（remark-math / rehype-katex）渲染 LaTeX 数学公式，并用 Shiki 输出代码高亮。',
+  },
+  {
+    name: 'RSS · Sitemap · JSON-LD',
+    category: '索引与订阅输出',
+    icon: 'rss',
+    color: 'F59E0B',
+    detail: '构建期自动生成全文搜索索引、RSS 订阅源、站点地图与页面结构化数据。',
+  },
+  {
+    name: 'Python · GitHub Actions',
+    category: '数据同步与自动化',
+    slug: 'python',
+    color: '3776AB',
+    detail: '每日定时抓取 Codeforces 公开数据至独立 data 分支，并自动触发主分支合并构建。',
+  },
+  {
+    name: 'GitHub Pages · Cloudflare R2',
+    category: '静态托管与资源分发',
+    icon: 'cloud',
+    color: 'F38020',
+    detail: '静态站点托管于 GitHub Pages，图片与图标经 WebP 优化后由对象存储与图床分发。',
+  },
 ];
 
 const contentMap = [
@@ -74,25 +106,44 @@ const contentMap = [
         </section>
 
         <section>
-          <span class="eyebrow">TOOLBOX</span>
-          <h2>建站与内容工具</h2>
-          <p>这些语言、框架与工具出现在博客的构建、算法代码、AI 实验和项目实践中；技术栈会随着内容一起持续演进。</p>
-          <div class="tech-stack" aria-label="本站技术栈列表">
-            {techStack.map((tech) => (
-              <article class="tech-item" style={`--tech-color: #${tech.color}`}>
-                <div class="tech-icon">
-                  <img
-                    src={imageUrl(`/assets/icons/${tech.slug}.svg`)}
-                    alt=""
-                    width="28"
-                    height="28"
-                    loading="lazy"
-                  />
+          <span class="eyebrow">SITE STACK</span>
+          <h2>建站技术栈</h2>
+          <p>mxt.log 以静态优先、低维护成本为目标构建；个人常用的语言与 AI 工具已整理在<a class="about-inline-link" href={withBase('/profile/#stack')}>个人主页</a>。</p>
+          <div class="site-stack" aria-label="建站技术栈列表">
+            {siteStack.map((item) => (
+              <article class="tech-item site-stack-item" style={`--tech-color: #${item.color}`}>
+                <div class="site-stack-head">
+                  <div class="tech-icon">
+                    {item.slug ? (
+                      <img
+                        src={imageUrl(`/assets/icons/${item.slug}.svg`)}
+                        alt=""
+                        width="28"
+                        height="28"
+                        loading="lazy"
+                      />
+                    ) : item.icon === 'markdown' ? (
+                      <svg class="site-stack-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+                        <path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" />
+                      </svg>
+                    ) : item.icon === 'rss' ? (
+                      <svg class="site-stack-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
+                        <circle cx="5" cy="19" r="1.4" fill="currentColor" stroke="none" />
+                      </svg>
+                    ) : (
+                      <svg class="site-stack-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M7 18h10a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.2 7.4 4.2 4.2 0 0 0 7 18Z" />
+                      </svg>
+                    )}
+                  </div>
+                  <div>
+                    <strong>{item.name}</strong>
+                    <span>{item.category}</span>
+                  </div>
                 </div>
-                <div>
-                  <strong>{tech.name}</strong>
-                  <span>{tech.category}</span>
-                </div>
+                <p>{item.detail}</p>
               </article>
             ))}
           </div>
@@ -110,4 +161,16 @@ const contentMap = [
 
 <style>
   .profile-wordmark { --wordmark-width: 9rem; }
+  .about-inline-link { color: var(--accent); text-underline-offset: 3px; transition: opacity .18s ease; }
+  .about-inline-link:hover { opacity: .82; }
+  .site-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+  .site-stack-item { flex-direction: column; align-items: stretch; gap: 14px; padding: 18px; }
+  .site-stack-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .site-stack-head > div:last-child { min-width: 0; }
+  .site-stack-svg { display: block; width: 24px; height: 24px; color: var(--text); }
+  .site-stack-item p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.65; }
+
+  @media (max-width: 640px) {
+    .site-stack { grid-template-columns: 1fr; }
+  }
 </style>

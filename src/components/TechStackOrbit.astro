@@ -1,0 +1,1412 @@
+---
+import { imageUrl } from '../utils/images';
+
+export interface TechStackItem {
+  name: string;
+  category: string;
+  slug: string;
+  color: string;
+  summary: string;
+}
+
+interface Props {
+  items: TechStackItem[];
+}
+
+const { items } = Astro.props;
+const categories = ['全部', ...new Set(items.map((item) => item.category))];
+const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const rawItems = items.map((item, index) => {
+  const uy = (1 - (2 * index + 1) / items.length) * 0.52;
+  const ringRadius = Math.sqrt(Math.max(0.16, 1 - uy * uy));
+  const theta = index * goldenAngle;
+  return {
+    ...item,
+    iconSrc: imageUrl(`/assets/icons/${item.slug}.svg`),
+    ux: Number((Math.cos(theta) * ringRadius).toFixed(4)),
+    uy: Number(uy.toFixed(4)),
+    uz: Number((Math.sin(theta) * ringRadius).toFixed(4)),
+  };
+});
+
+// Pre-compute initial SSR projection so the active item sits cleanly in the upper-right
+// foreground (never overlapping the central core) before client JS initializes.
+const first = rawItems[0];
+const initRotY = Math.atan2(-first.ux, first.uz) + 0.28;
+const firstZ1 = -first.ux * Math.sin(initRotY) + first.uz * Math.cos(initRotY);
+const initRotX = clamp(Math.atan2(first.uy, firstZ1) + 0.48, -0.92, 0.92);
+const cosY0 = Math.cos(initRotY);
+const sinY0 = Math.sin(initRotY);
+const cosX0 = Math.cos(initRotX);
+const sinX0 = Math.sin(initRotX);
+const ssrFov = 3.25;
+const ssrRadiusX = 190;
+const ssrRadiusY = 104;
+
+const orbitItems = rawItems.map((item, index) => {
+  const x1 = item.ux * cosY0 + item.uz * sinY0;
+  const z1 = -item.ux * sinY0 + item.uz * cosY0;
+  const y2 = item.uy * cosX0 - z1 * sinX0;
+  const z2 = item.uy * sinX0 + z1 * cosX0;
+  const perspective = ssrFov / (ssrFov - z2);
+  const px = x1 * ssrRadiusX * perspective;
+  const py = y2 * ssrRadiusY * perspective;
+  const depth = (z2 + 1) * 0.5;
+  const isActive = index === 0;
+  const scale = (0.7 + depth * 0.38) * (isActive ? 1.08 : 1);
+  const opacity = isActive ? 1 : 0.48 + depth * 0.52;
+  const zIndex = Math.round(depth * 100);
+  const compact = !isActive && z2 < 0.08;
+  return {
+    ...item,
+    compact,
+    initStyle: `--tech-color: #${item.color}; transform: translate3d(calc(-50% + ${px.toFixed(1)}px), calc(-50% + ${py.toFixed(1)}px), 0) scale(${scale.toFixed(3)}); opacity: ${opacity.toFixed(2)}; z-index: ${zIndex};`,
+  };
+});
+
+const initial = orbitItems[0];
+---
+
+<div class="orbit-showcase" data-tech-orbit style={`--active-tech: #${initial.color}`}>
+  <div class="orbit-toolbar">
+    <div class="orbit-filters" role="group" aria-label="按技术栈分类筛选">
+      {categories.map((category, index) => (
+        <button
+          type="button"
+          class:list={['orbit-filter', { active: index === 0 }]}
+          aria-pressed={index === 0 ? 'true' : 'false'}
+          data-orbit-filter={category}
+        >
+          {category}
+        </button>
+      ))}
+    </div>
+    <button
+      type="button"
+      class="orbit-toggle"
+      data-orbit-toggle
+      aria-pressed="false"
+      aria-label="暂停或继续 3D 环绕旋转"
+    >
+      <span class="orbit-toggle-dot" aria-hidden="true"></span>
+      <span data-orbit-toggle-label>旋转中</span>
+    </button>
+  </div>
+
+  <div class="orbit-stage" data-orbit-stage>
+    <div class="orbit-aura" aria-hidden="true"></div>
+    <div class="orbit-rings" data-orbit-rings aria-hidden="true">
+      <span class="orbit-ring orbit-ring-a"></span>
+      <span class="orbit-ring orbit-ring-b"></span>
+      <span class="orbit-ring orbit-ring-c"></span>
+    </div>
+
+    <svg class="orbit-connector" data-orbit-connector aria-hidden="true">
+      <line class="orbit-connector-line" data-orbit-line x1="0" y1="0" x2="0" y2="0" />
+      <circle class="orbit-connector-dot" data-orbit-dot cx="0" cy="0" r="2.5" />
+    </svg>
+
+    <div class="orbit-core" data-orbit-core aria-hidden="true">
+      <span class="orbit-core-eyebrow mono">STACK</span>
+      <strong class="orbit-core-count mono" data-orbit-core-count>{String(orbitItems.length).padStart(2, '0')}</strong>
+      <span class="orbit-core-label mono">
+        <i aria-hidden="true"></i>
+        <span data-orbit-core-label>{initial.category}</span>
+      </span>
+    </div>
+
+    <div class="orbit-field" data-orbit-field>
+      {orbitItems.map((item, index) => (
+        <button
+          type="button"
+          tabindex="-1"
+          class:list={['orbit-node', { 'is-active': index === 0, 'is-compact': item.compact }]}
+          style={item.initStyle}
+          data-orbit-node={index}
+          data-ux={item.ux}
+          data-uy={item.uy}
+          data-uz={item.uz}
+          data-name={item.name}
+          data-category={item.category}
+          data-color={`#${item.color}`}
+          data-summary={item.summary}
+          data-icon={item.iconSrc}
+          aria-pressed={index === 0 ? 'true' : 'false'}
+          aria-label={`${item.name}（${item.category}）`}
+        >
+          <span class="orbit-node-badge">
+            <img src={item.iconSrc} alt="" width="24" height="24" loading="lazy" decoding="async" />
+          </span>
+          <span class="orbit-node-name">{item.name}</span>
+        </button>
+      ))}
+    </div>
+
+    <p class="orbit-hint mono" aria-hidden="true">拖拽旋转 · 点击聚焦 · 方向键切换</p>
+  </div>
+
+  <div class="orbit-inspector" data-orbit-inspector>
+    <div class="orbit-inspector-icon">
+      <img src={initial.iconSrc} alt="" width="26" height="26" data-orbit-detail-icon />
+    </div>
+    <div class="orbit-inspector-copy">
+      <div class="orbit-inspector-head">
+        <strong data-orbit-detail-name>{initial.name}</strong>
+        <span class="mono" data-orbit-detail-category>{initial.category}</span>
+        <span class="orbit-preview-tag mono" data-orbit-preview-tag hidden>预览</span>
+      </div>
+      <p data-orbit-detail-summary>{initial.summary}</p>
+    </div>
+  </div>
+
+  <p class="sr-only" aria-live="polite" data-orbit-announcer></p>
+
+  <div class="orbit-dock" role="toolbar" aria-label="技术栈快捷选择（支持方向键切换）" data-orbit-dock>
+    {orbitItems.map((item, index) => (
+      <button
+        type="button"
+        tabindex={index === 0 ? 0 : -1}
+        class:list={['orbit-pill', { 'is-active': index === 0 }]}
+        style={`--tech-color: #${item.color}`}
+        data-orbit-pill={index}
+        data-category={item.category}
+        aria-pressed={index === 0 ? 'true' : 'false'}
+      >
+        <i aria-hidden="true"></i>
+        <span>{item.name}</span>
+      </button>
+    ))}
+  </div>
+</div>
+
+<script>
+  let orbitCleanup: (() => void) | undefined;
+
+  const setupTechOrbit = () => {
+    orbitCleanup?.();
+    orbitCleanup = undefined;
+
+    const root = document.querySelector<HTMLElement>('[data-tech-orbit]');
+    const stage = root?.querySelector<HTMLElement>('[data-orbit-stage]');
+    const rings = root?.querySelector<HTMLElement>('[data-orbit-rings]');
+    const core = root?.querySelector<HTMLElement>('[data-orbit-core]');
+    const connector = root?.querySelector<SVGSVGElement>('[data-orbit-connector]');
+    const connectorLine = root?.querySelector<SVGLineElement>('[data-orbit-line]');
+    const connectorDot = root?.querySelector<SVGCircleElement>('[data-orbit-dot]');
+    const dock = root?.querySelector<HTMLElement>('[data-orbit-dock]');
+    const nodes = [...(root?.querySelectorAll<HTMLButtonElement>('[data-orbit-node]') ?? [])];
+    const pills = [...(root?.querySelectorAll<HTMLButtonElement>('[data-orbit-pill]') ?? [])];
+    const filters = [...(root?.querySelectorAll<HTMLButtonElement>('[data-orbit-filter]') ?? [])];
+    const toggleBtn = root?.querySelector<HTMLButtonElement>('[data-orbit-toggle]');
+    const toggleLabel = root?.querySelector<HTMLElement>('[data-orbit-toggle-label]');
+    const coreCount = root?.querySelector<HTMLElement>('[data-orbit-core-count]');
+    const coreLabel = root?.querySelector<HTMLElement>('[data-orbit-core-label]');
+    const inspector = root?.querySelector<HTMLElement>('[data-orbit-inspector]');
+    const previewTag = root?.querySelector<HTMLElement>('[data-orbit-preview-tag]');
+    const detailIcon = root?.querySelector<HTMLImageElement>('[data-orbit-detail-icon]');
+    const detailName = root?.querySelector<HTMLElement>('[data-orbit-detail-name]');
+    const detailCategory = root?.querySelector<HTMLElement>('[data-orbit-detail-category]');
+    const detailSummary = root?.querySelector<HTMLElement>('[data-orbit-detail-summary]');
+    const announcer = root?.querySelector<HTMLElement>('[data-orbit-announcer]');
+    if (!root || !stage || !nodes.length) return;
+
+    const points = nodes.map((el) => ({
+      el,
+      ux: Number(el.dataset.ux || 0),
+      uy: Number(el.dataset.uy || 0),
+      uz: Number(el.dataset.uz || 1),
+      name: el.dataset.name || '',
+      category: el.dataset.category || '',
+      color: el.dataset.color || '#c7f36b',
+      summary: el.dataset.summary || '',
+      icon: el.dataset.icon || '',
+      lastOpacity: '',
+      lastZIndex: '',
+      lastCompact: el.classList.contains('is-compact'),
+      screenX: 0,
+      screenY: 0,
+      screenZ: 0,
+    }));
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const mobileQuery = window.matchMedia('(max-width: 650px)');
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    const shortestAngle = (from: number, to: number) => {
+      const diff = (to - from) % (Math.PI * 2);
+      if (diff > Math.PI) return diff - Math.PI * 2;
+      if (diff < -Math.PI) return diff + Math.PI * 2;
+      return diff;
+    };
+
+    const focalAnglesFor = (point: (typeof points)[number]) => {
+      // Aim the focused node toward the upper-right foreground so it never overlaps the center core.
+      const nextY = Math.atan2(-point.ux, point.uz) + 0.28;
+      const z1 = -point.ux * Math.sin(nextY) + point.uz * Math.cos(nextY);
+      const nextX = clamp(Math.atan2(point.uy, z1) + 0.48, -0.92, 0.92);
+      return { nextY, nextX };
+    };
+
+    const matchesFilter = (index: number) =>
+      activeFilter === '全部' || points[index]?.category === activeFilter;
+
+    // Independent interaction states
+    let activeIndex = 0;
+    let pointerPreviewIndex = -1;
+    let keyboardPreviewIndex = -1;
+    let activeFilter = '全部';
+    let userPaused = false;
+    let isParked = mobileQuery.matches; // Small screens start calm & readable; desktop gently orbits
+    let inView = true;
+    let docVisible = !document.hidden;
+
+    const initialAngles = focalAnglesFor(points[0]);
+    let rotY = initialAngles.nextY;
+    let rotX = initialAngles.nextX;
+    let velY = 0;
+    let velX = 0;
+    let targetRotY: number | null = null;
+    let targetRotX: number | null = null;
+
+    // Pointer gesture state machine
+    type DragPhase = 'idle' | 'candidate' | 'dragging';
+    let dragPhase: DragPhase = 'idle';
+    let activePointerId = -1;
+    let activePointerType = 'mouse';
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let suppressNextClick = false;
+    let suppressTimer = 0;
+    let samples: { t: number; dRotY: number; dRotX: number }[] = [];
+
+    // Cached layout metrics (read only in measure())
+    let stageWidth = 600;
+    let stageHeight = 370;
+    let coreRadius = 42;
+    let radiusX = 190;
+    let radiusY = 104;
+    let rafId = 0;
+    let lastTime = 0;
+
+    const getDisplayIndex = () => {
+      if (pointerPreviewIndex >= 0 && matchesFilter(pointerPreviewIndex)) return pointerPreviewIndex;
+      if (keyboardPreviewIndex >= 0 && matchesFilter(keyboardPreviewIndex)) return keyboardPreviewIndex;
+      return activeIndex;
+    };
+
+    const isAutoSpinning = () => motionQuery.matches && !userPaused && !isParked;
+
+    const updateToggleUI = () => {
+      const spinning = isAutoSpinning();
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-pressed', String(!spinning));
+        toggleBtn.classList.toggle('is-paused', !spinning);
+        toggleBtn.setAttribute('aria-label', spinning ? '暂停 3D 环绕旋转' : '继续 3D 环绕旋转');
+      }
+      if (toggleLabel) toggleLabel.textContent = spinning ? '旋转中' : '继续旋转';
+    };
+
+    const updateRovingTabindex = (focusedPillIndex: number) => {
+      pills.forEach((pill, idx) => {
+        if (!matchesFilter(idx)) {
+          pill.tabIndex = -1;
+        } else {
+          pill.tabIndex = idx === focusedPillIndex ? 0 : -1;
+        }
+      });
+    };
+
+    const syncInspector = () => {
+      const displayIndex = getDisplayIndex();
+      const item = points[displayIndex];
+      if (!item) return;
+      const isPreviewing = displayIndex !== activeIndex;
+
+      root.style.setProperty('--active-tech', item.color);
+      if (coreLabel) coreLabel.textContent = activeFilter === '全部' ? item.category : activeFilter;
+      if (detailIcon) detailIcon.src = item.icon;
+      if (detailName) detailName.textContent = item.name;
+      if (detailCategory) detailCategory.textContent = item.category;
+      if (detailSummary) detailSummary.textContent = item.summary;
+      if (previewTag) previewTag.hidden = !isPreviewing;
+      inspector?.classList.toggle('is-previewing', isPreviewing);
+
+      nodes.forEach((node, idx) => {
+        const isCurrent = idx === activeIndex;
+        const isPreview = isPreviewing && idx === displayIndex;
+        node.classList.toggle('is-active', isCurrent);
+        node.classList.toggle('is-preview', isPreview);
+        node.setAttribute('aria-pressed', String(isCurrent));
+      });
+      pills.forEach((pill, idx) => {
+        const isCurrent = idx === activeIndex;
+        pill.classList.toggle('is-active', isCurrent);
+        pill.setAttribute('aria-pressed', String(isCurrent));
+      });
+    };
+
+    const announceSelection = (index: number) => {
+      const item = points[index];
+      if (!announcer || !item) return;
+      announcer.textContent = `已选中 ${item.name}（${item.category}）：${item.summary}`;
+    };
+
+    const commitSelection = (index: number, { animate = true, park = true, announce = true } = {}) => {
+      if (!matchesFilter(index)) return;
+      const point = points[index];
+      if (!point) return;
+
+      activeIndex = index;
+      pointerPreviewIndex = -1;
+      if (park) isParked = true;
+      updateRovingTabindex(index);
+      updateToggleUI();
+      syncInspector();
+      if (announce) announceSelection(index);
+
+      const { nextY, nextX } = focalAnglesFor(point);
+      velY = 0;
+      velX = 0;
+      if (animate && motionQuery.matches) {
+        targetRotY = nextY;
+        targetRotX = nextX;
+        ensureLoop();
+      } else {
+        rotY = nextY;
+        rotX = nextX;
+        targetRotY = null;
+        targetRotX = null;
+        stopLoop();
+        renderFrame();
+      }
+    };
+
+    const applyFilter = (category: string) => {
+      activeFilter = category;
+      pointerPreviewIndex = -1;
+      keyboardPreviewIndex = -1;
+
+      filters.forEach((button) => {
+        const active = button.dataset.orbitFilter === category;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+
+      let matchCount = 0;
+      nodes.forEach((node, idx) => {
+        const match = matchesFilter(idx);
+        if (match) matchCount += 1;
+        node.classList.toggle('is-dimmed', !match);
+        node.disabled = !match;
+        node.setAttribute('aria-hidden', String(!match));
+      });
+      pills.forEach((pill, idx) => {
+        const match = matchesFilter(idx);
+        pill.classList.toggle('is-dimmed', !match);
+        pill.disabled = !match;
+        pill.setAttribute('aria-disabled', String(!match));
+      });
+
+      if (coreCount) coreCount.textContent = String(matchCount).padStart(2, '0');
+
+      if (!matchesFilter(activeIndex)) {
+        const firstMatch = points.findIndex((_, idx) => matchesFilter(idx));
+        if (firstMatch >= 0) {
+          commitSelection(firstMatch, { animate: true, park: isParked, announce: true });
+          return;
+        }
+      }
+
+      updateRovingTabindex(activeIndex);
+      syncInspector();
+      renderFrame();
+    };
+
+    const updateConnector = () => {
+      if (!connector || !connectorLine || !connectorDot) return;
+      const targetIdx = getDisplayIndex();
+      const target = points[targetIdx];
+      const settled =
+        dragPhase !== 'dragging'
+        && targetRotY === null
+        && targetRotX === null
+        && Math.abs(velY) < 0.08
+        && Math.abs(velX) < 0.08
+        && Boolean(target)
+        && target.screenZ > 0.12
+        && matchesFilter(targetIdx)
+        && (isParked || userPaused || !motionQuery.matches || pointerPreviewIndex >= 0 || keyboardPreviewIndex >= 0);
+
+      if (!settled || !target) {
+        connector.classList.remove('is-visible');
+        return;
+      }
+
+      const cx = stageWidth * 0.5;
+      const cy = stageHeight * 0.5;
+      const dx = target.screenX;
+      const dy = target.screenY;
+      const dist = Math.hypot(dx, dy);
+      const startOffset = coreRadius + 6;
+      const endOffset = mobileQuery.matches ? 26 : 32;
+      if (dist <= startOffset + endOffset + 6) {
+        connector.classList.remove('is-visible');
+        return;
+      }
+
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const x1 = cx + ux * startOffset;
+      const y1 = cy + uy * startOffset;
+      const x2 = cx + ux * (dist - endOffset);
+      const y2 = cy + uy * (dist - endOffset);
+
+      connectorLine.setAttribute('x1', x1.toFixed(1));
+      connectorLine.setAttribute('y1', y1.toFixed(1));
+      connectorLine.setAttribute('x2', x2.toFixed(1));
+      connectorLine.setAttribute('y2', y2.toFixed(1));
+      connectorDot.setAttribute('cx', x1.toFixed(1));
+      connectorDot.setAttribute('cy', y1.toFixed(1));
+      connector.classList.add('is-visible');
+    };
+
+    const renderFrame = () => {
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const fov = 3.25;
+      const displayIndex = getDisplayIndex();
+
+      if (rings) {
+        rings.style.setProperty('--ring-tilt', `${(68 + rotX * 14).toFixed(2)}deg`);
+        rings.style.setProperty('--ring-spin', `${((rotY * 180) / Math.PI).toFixed(2)}deg`);
+      }
+
+      for (let i = 0; i < points.length; i += 1) {
+        const p = points[i];
+        const x1 = p.ux * cosY + p.uz * sinY;
+        const z1 = -p.ux * sinY + p.uz * cosY;
+        const y2 = p.uy * cosX - z1 * sinX;
+        const z2 = p.uy * sinX + z1 * cosX;
+
+        const perspective = fov / (fov - z2);
+        const px = x1 * radiusX * perspective;
+        const py = y2 * radiusY * perspective;
+        const depth = (z2 + 1) * 0.5;
+        const isHighlighted = i === activeIndex || i === displayIndex;
+        const isDimmed = !matchesFilter(i);
+        const scale = (0.7 + depth * 0.38) * (isHighlighted ? 1.08 : 1);
+        const baseOpacity = 0.48 + depth * 0.52;
+        const opacity = isDimmed ? baseOpacity * 0.22 : isHighlighted ? 1 : baseOpacity;
+        const opacityStr = opacity.toFixed(2);
+        const zIndexStr = String(isDimmed ? Math.round(depth * 30) : Math.round(depth * 100));
+        const compact = !isHighlighted && z2 < 0.08;
+
+        p.screenX = px;
+        p.screenY = py;
+        p.screenZ = z2;
+
+        p.el.style.transform = `translate3d(calc(-50% + ${px.toFixed(1)}px), calc(-50% + ${py.toFixed(1)}px), 0) scale(${scale.toFixed(3)})`;
+        if (p.lastOpacity !== opacityStr) {
+          p.el.style.opacity = opacityStr;
+          p.lastOpacity = opacityStr;
+        }
+        if (p.lastZIndex !== zIndexStr) {
+          p.el.style.zIndex = zIndexStr;
+          p.lastZIndex = zIndexStr;
+        }
+        if (p.lastCompact !== compact) {
+          p.el.classList.toggle('is-compact', compact);
+          p.lastCompact = compact;
+        }
+      }
+
+      updateConnector();
+    };
+
+    const measure = () => {
+      const rect = stage.getBoundingClientRect();
+      stageWidth = Math.max(240, rect.width);
+      stageHeight = Math.max(240, rect.height);
+      coreRadius = (core?.offsetWidth ?? 80) * 0.5;
+      radiusX = Math.max(76, Math.min(220, (stageWidth - 156) * 0.44));
+      radiusY = Math.max(72, Math.min(112, (stageHeight - 108) * 0.44));
+      if (connector) connector.setAttribute('viewBox', `0 0 ${stageWidth} ${stageHeight}`);
+      renderFrame();
+    };
+
+    const shouldKeepRunning = () => {
+      if (!inView || !docVisible) return false;
+      if (dragPhase === 'dragging') return true;
+      if (targetRotY !== null || targetRotX !== null) return true;
+      if (motionQuery.matches && (Math.abs(velY) > 0.002 || Math.abs(velX) > 0.002)) return true;
+      return isAutoSpinning();
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTime = 0;
+      stage.classList.remove('is-animating');
+    };
+
+    const tick = (now: number) => {
+      rafId = 0;
+      const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+      lastTime = now;
+
+      if (dragPhase !== 'dragging') {
+        if (targetRotY !== null && targetRotX !== null) {
+          const dy = shortestAngle(rotY, targetRotY);
+          const dx = targetRotX - rotX;
+          const ease = 1 - Math.exp(-9.5 * dt);
+          rotY += dy * ease;
+          rotX += dx * ease;
+          if (Math.abs(dy) < 0.004 && Math.abs(dx) < 0.004) {
+            rotY = targetRotY;
+            rotX = targetRotX;
+            targetRotY = null;
+            targetRotX = null;
+          }
+        } else {
+          if (motionQuery.matches) {
+            const damping = Math.exp(-4.6 * dt);
+            velY *= damping;
+            velX *= damping;
+            rotY += velY * dt;
+            rotX = clamp(rotX + velX * dt, -0.92, 0.92);
+          } else {
+            velY = 0;
+            velX = 0;
+          }
+
+          if (isAutoSpinning()) {
+            const speedScale = pointerPreviewIndex >= 0 ? 0.16 : 1;
+            rotY += 0.3 * speedScale * dt;
+            rotX += (0.24 - rotX) * (1 - Math.exp(-0.9 * dt));
+          }
+        }
+      }
+
+      renderFrame();
+
+      if (shouldKeepRunning()) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        stopLoop();
+      }
+    };
+
+    const ensureLoop = () => {
+      if (shouldKeepRunning()) {
+        if (!rafId) {
+          lastTime = 0;
+          stage.classList.add('is-animating');
+          rafId = requestAnimationFrame(tick);
+        }
+      } else {
+        stopLoop();
+      }
+    };
+
+    const scheduleClickReset = () => {
+      window.clearTimeout(suppressTimer);
+      suppressTimer = window.setTimeout(() => {
+        suppressNextClick = false;
+      }, 0);
+    };
+
+    const endGesture = (cancelled: boolean) => {
+      const wasDragging = dragPhase === 'dragging';
+      const releasedId = activePointerId;
+      dragPhase = 'idle';
+      activePointerId = -1;
+      stage.classList.remove('is-dragging');
+      if (releasedId !== -1 && stage.hasPointerCapture(releasedId)) {
+        try {
+          stage.releasePointerCapture(releasedId);
+        } catch {}
+      }
+
+      if (wasDragging) {
+        scheduleClickReset();
+        if (!cancelled && motionQuery.matches && samples.length > 0) {
+          const now = performance.now();
+          const latest = samples[samples.length - 1];
+          // If the pointer rested before release, drop residual inertia cleanly.
+          if (now - latest.t <= 65) {
+            const recent = samples.filter((sample) => now - sample.t <= 85);
+            const span = Math.max(0.016, (now - recent[0].t) / 1000);
+            const sumY = recent.reduce((acc, s) => acc + s.dRotY, 0);
+            const sumX = recent.reduce((acc, s) => acc + s.dRotX, 0);
+            velY = clamp(sumY / span, -4.2, 4.2);
+            velX = clamp(sumX / span, -3.2, 3.2);
+          } else {
+            velY = 0;
+            velX = 0;
+          }
+        } else {
+          velY = 0;
+          velX = 0;
+        }
+      }
+      samples = [];
+      renderFrame();
+      ensureLoop();
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (dragPhase !== 'idle') return; // Ignore secondary fingers
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      dragPhase = 'candidate';
+      activePointerId = event.pointerId;
+      activePointerType = event.pointerType;
+      startX = event.clientX;
+      startY = event.clientY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      samples = [];
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (dragPhase === 'idle' || event.pointerId !== activePointerId) return;
+
+      if (dragPhase === 'candidate') {
+        const totalDx = event.clientX - startX;
+        const totalDy = event.clientY - startY;
+        const threshold = activePointerType === 'touch' ? 9 : 5;
+
+        // On touch devices, yield cleanly to vertical page scrolling.
+        if (activePointerType === 'touch' && Math.abs(totalDy) > threshold && Math.abs(totalDy) > Math.abs(totalDx) * 1.15) {
+          endGesture(true);
+          return;
+        }
+        if (Math.hypot(totalDx, totalDy) < threshold) return;
+
+        dragPhase = 'dragging';
+        suppressNextClick = true;
+        targetRotY = null;
+        targetRotX = null;
+        velY = 0;
+        velX = 0;
+        pointerPreviewIndex = -1;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        stage.classList.add('is-dragging');
+        try {
+          stage.setPointerCapture(activePointerId);
+        } catch {}
+        syncInspector();
+        ensureLoop();
+        return;
+      }
+
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+
+      const dRotY = dx * 0.0072;
+      const dRotX = -dy * 0.0052;
+      rotY += dRotY;
+      rotX = clamp(rotX + dRotX, -0.92, 0.92);
+
+      const now = performance.now();
+      samples.push({ t: now, dRotY, dRotX });
+      if (samples.length > 8) samples.shift();
+
+      if (!motionQuery.matches) renderFrame();
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (dragPhase === 'idle' || event.pointerId !== activePointerId) return;
+      endGesture(false);
+    };
+
+    const onPointerCancel = (event: PointerEvent) => {
+      if (dragPhase === 'idle' || event.pointerId !== activePointerId) return;
+      endGesture(true);
+    };
+
+    const onLostCapture = (event: PointerEvent) => {
+      if (dragPhase === 'dragging' && event.pointerId === activePointerId) {
+        endGesture(true);
+      }
+    };
+
+    const cleanups: (() => void)[] = [];
+    nodes.forEach((node, index) => {
+      const enter = () => {
+        if (dragPhase === 'dragging' || !matchesFilter(index)) return;
+        pointerPreviewIndex = index;
+        syncInspector();
+        renderFrame();
+      };
+      const leave = () => {
+        if (pointerPreviewIndex !== index) return;
+        pointerPreviewIndex = -1;
+        syncInspector();
+        renderFrame();
+      };
+      const click = (event: MouseEvent) => {
+        if (suppressNextClick && event.detail > 0) {
+          suppressNextClick = false;
+          return;
+        }
+        commitSelection(index, { animate: true, park: true, announce: true });
+      };
+      node.addEventListener('pointerenter', enter);
+      node.addEventListener('pointerleave', leave);
+      node.addEventListener('click', click);
+      cleanups.push(() => {
+        node.removeEventListener('pointerenter', enter);
+        node.removeEventListener('pointerleave', leave);
+        node.removeEventListener('click', click);
+      });
+    });
+
+    pills.forEach((pill, index) => {
+      const focus = () => {
+        if (!matchesFilter(index)) return;
+        keyboardPreviewIndex = index;
+        syncInspector();
+        renderFrame();
+      };
+      const blur = () => {
+        if (keyboardPreviewIndex !== index) return;
+        keyboardPreviewIndex = -1;
+        syncInspector();
+        renderFrame();
+      };
+      const click = () => commitSelection(index, { animate: true, park: true, announce: true });
+      pill.addEventListener('focus', focus);
+      pill.addEventListener('blur', blur);
+      pill.addEventListener('click', click);
+      cleanups.push(() => {
+        pill.removeEventListener('focus', focus);
+        pill.removeEventListener('blur', blur);
+        pill.removeEventListener('click', click);
+      });
+    });
+
+    const onDockKeyDown = (event: KeyboardEvent) => {
+      const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      const enabledIndices = pills.map((_, idx) => idx).filter((idx) => matchesFilter(idx));
+      if (!enabledIndices.length) return;
+
+      const currentButton = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+      const currentIdx = currentButton ? pills.indexOf(currentButton) : activeIndex;
+      const pos = Math.max(0, enabledIndices.indexOf(currentIdx));
+
+      let nextPos = pos;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextPos = (pos + 1) % enabledIndices.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextPos = (pos - 1 + enabledIndices.length) % enabledIndices.length;
+      else if (event.key === 'Home') nextPos = 0;
+      else if (event.key === 'End') nextPos = enabledIndices.length - 1;
+
+      const targetIdx = enabledIndices[nextPos];
+      event.preventDefault();
+      updateRovingTabindex(targetIdx);
+      pills[targetIdx]?.focus();
+    };
+    dock?.addEventListener('keydown', onDockKeyDown);
+
+    filters.forEach((button) => {
+      const click = () => applyFilter(button.dataset.orbitFilter || '全部');
+      button.addEventListener('click', click);
+      cleanups.push(() => button.removeEventListener('click', click));
+    });
+
+    const onToggle = () => {
+      if (!motionQuery.matches) return;
+      if (isAutoSpinning()) {
+        userPaused = true;
+      } else {
+        userPaused = false;
+        isParked = false;
+        targetRotY = null;
+        targetRotX = null;
+      }
+      updateToggleUI();
+      renderFrame();
+      ensureLoop();
+    };
+    toggleBtn?.addEventListener('click', onToggle);
+
+    const onMotionChange = () => {
+      // Preserve userPaused independently; immediately halt interpolation/inertia when reduced.
+      if (!motionQuery.matches) {
+        targetRotY = null;
+        targetRotX = null;
+        velY = 0;
+        velX = 0;
+      }
+      updateToggleUI();
+      renderFrame();
+      ensureLoop();
+    };
+    motionQuery.addEventListener('change', onMotionChange);
+
+    const onVisibility = () => {
+      docVisible = !document.hidden;
+      ensureLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    stage.addEventListener('pointerdown', onPointerDown);
+    stage.addEventListener('lostpointercapture', onLostCapture);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(stage);
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        inView = entries.some((entry) => entry.isIntersecting);
+        ensureLoop();
+      },
+      { rootMargin: '80px 0px' },
+    );
+    intersectionObserver.observe(stage);
+
+    updateToggleUI();
+    updateRovingTabindex(activeIndex);
+    syncInspector();
+    measure();
+    ensureLoop();
+
+    orbitCleanup = () => {
+      window.clearTimeout(suppressTimer);
+      stopLoop();
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      stage.removeEventListener('pointerdown', onPointerDown);
+      stage.removeEventListener('lostpointercapture', onLostCapture);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      dock?.removeEventListener('keydown', onDockKeyDown);
+      toggleBtn?.removeEventListener('click', onToggle);
+      motionQuery.removeEventListener('change', onMotionChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      cleanups.forEach((fn) => fn());
+    };
+  };
+
+  document.addEventListener('astro:page-load', setupTechOrbit);
+  document.addEventListener('astro:before-swap', () => {
+    orbitCleanup?.();
+    orbitCleanup = undefined;
+  });
+</script>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .orbit-showcase {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .orbit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .orbit-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .orbit-filter,
+  .orbit-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font: .68rem 'DM Mono', monospace;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease;
+  }
+
+  .orbit-filter:hover,
+  .orbit-filter:focus-visible,
+  .orbit-toggle:hover,
+  .orbit-toggle:focus-visible {
+    border-color: var(--accent);
+    color: var(--text);
+    outline: none;
+  }
+
+  .orbit-filter.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text);
+  }
+
+  .orbit-toggle-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    transition: background-color .18s ease, box-shadow .18s ease;
+  }
+
+  .orbit-toggle.is-paused .orbit-toggle-dot {
+    background: var(--muted);
+    box-shadow: none;
+  }
+
+  .orbit-stage {
+    position: relative;
+    height: 370px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--active-tech) 10%, transparent), transparent 60%),
+      linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface));
+    overflow: hidden;
+    user-select: none;
+    touch-action: pan-y;
+    cursor: grab;
+    transition: border-color .24s ease;
+  }
+
+  .orbit-stage:hover {
+    border-color: color-mix(in srgb, var(--active-tech) 42%, var(--line));
+  }
+
+  .orbit-stage.is-dragging {
+    cursor: grabbing;
+  }
+
+  .orbit-aura {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 230px;
+    height: 230px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--active-tech) 16%, transparent), transparent 68%);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: background .3s ease;
+  }
+
+  .orbit-rings {
+    --ring-tilt: 72deg;
+    --ring-spin: 0deg;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    perspective: 760px;
+  }
+
+  .orbit-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    transform-style: preserve-3d;
+  }
+
+  .orbit-ring-a {
+    width: min(82%, 436px);
+    height: min(82%, 436px);
+    transform: translate(-50%, -50%) rotateX(var(--ring-tilt)) rotateZ(calc(var(--ring-spin) * 0.22 - 12deg));
+  }
+
+  .orbit-ring-b {
+    width: min(63%, 332px);
+    height: min(63%, 332px);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--active-tech) 34%, var(--line));
+    transform: translate(-50%, -50%) rotateX(calc(var(--ring-tilt) - 10deg)) rotateY(20deg) rotateZ(calc(var(--ring-spin) * -0.18 + 24deg));
+  }
+
+  .orbit-ring-c {
+    width: min(42%, 224px);
+    height: min(42%, 224px);
+    border-color: color-mix(in srgb, var(--line) 55%, transparent);
+    transform: translate(-50%, -50%) rotateX(calc(var(--ring-tilt) + 6deg)) rotateY(-16deg);
+  }
+
+  .orbit-connector {
+    position: absolute;
+    inset: 0;
+    z-index: 48;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .22s ease;
+  }
+
+  .orbit-connector.is-visible {
+    opacity: 1;
+  }
+
+  .orbit-connector-line {
+    stroke: color-mix(in srgb, var(--active-tech) 72%, var(--line));
+    stroke-width: 1.25;
+    stroke-dasharray: 3 4;
+    stroke-linecap: round;
+  }
+
+  .orbit-connector-dot {
+    fill: var(--active-tech);
+  }
+
+  .orbit-core {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    width: 82px;
+    height: 82px;
+    border: 1px solid color-mix(in srgb, var(--active-tech) 52%, var(--line));
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgb(0 0 0 / .18), 0 0 0 7px color-mix(in srgb, var(--active-tech) 8%, transparent);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: border-color .24s ease, box-shadow .24s ease;
+  }
+
+  .orbit-core-eyebrow {
+    color: var(--muted);
+    font-size: .5rem;
+    letter-spacing: .12em;
+  }
+
+  .orbit-core-count {
+    color: var(--text);
+    font-size: 1.15rem;
+    line-height: 1.05;
+  }
+
+  .orbit-core-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 68px;
+    color: var(--text);
+    font-size: .52rem;
+  }
+
+  .orbit-core-label i {
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--active-tech);
+    transition: background-color .24s ease;
+  }
+
+  .orbit-core-label span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .orbit-field {
+    position: absolute;
+    inset: 0;
+  }
+
+  .orbit-node {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 5px;
+    border: 1px solid color-mix(in srgb, var(--tech-color) 36%, var(--line));
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .18);
+    cursor: pointer;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, opacity .18s ease, padding .18s ease;
+  }
+
+  .orbit-stage.is-animating .orbit-node {
+    will-change: transform;
+  }
+
+  .orbit-node.is-compact {
+    gap: 0;
+    padding: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / .12);
+  }
+
+  .orbit-node.is-compact .orbit-node-name {
+    display: none;
+  }
+
+  .orbit-node.is-dimmed {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .orbit-node:hover:not(:disabled),
+  .orbit-node.is-preview,
+  .orbit-node.is-active {
+    border-color: color-mix(in srgb, var(--tech-color) 84%, var(--line));
+    background: color-mix(in srgb, var(--tech-color) 12%, var(--surface));
+    box-shadow: 0 12px 26px rgb(0 0 0 / .24), 0 0 0 4px color-mix(in srgb, var(--tech-color) 16%, transparent);
+    outline: none;
+  }
+
+  .orbit-node-badge {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tech-color) 16%, var(--surface-2));
+  }
+
+  .orbit-node-badge img,
+  .orbit-inspector-icon img {
+    display: block;
+    object-fit: contain;
+  }
+
+  :global(:root[data-theme='dark']) .orbit-node-badge img,
+  :global(:root[data-theme='dark']) .orbit-inspector-icon img {
+    filter: invert(1);
+  }
+
+  .orbit-node-badge img {
+    width: 18px;
+    height: 18px;
+  }
+
+  .orbit-node-name {
+    font: 600 .74rem 'DM Mono', monospace;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+  }
+
+  .orbit-hint {
+    position: absolute;
+    right: 16px;
+    bottom: 12px;
+    margin: 0;
+    color: color-mix(in srgb, var(--muted) 78%, transparent);
+    font-size: .62rem;
+    pointer-events: none;
+  }
+
+  .orbit-inspector {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid color-mix(in srgb, var(--active-tech) 38%, var(--line));
+    border-radius: 14px;
+    background: var(--surface);
+    overflow: hidden;
+    transition: border-color .24s ease;
+  }
+
+  .orbit-inspector::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--active-tech);
+    opacity: .8;
+    transition: background-color .24s ease;
+  }
+
+  .orbit-inspector.is-previewing {
+    border-style: dashed;
+  }
+
+  .orbit-inspector-icon {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--active-tech) 14%, var(--surface-2));
+    transition: background-color .24s ease;
+  }
+
+  .orbit-inspector-copy {
+    min-width: 0;
+  }
+
+  .orbit-inspector-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .orbit-inspector-head strong {
+    font-size: 1rem;
+  }
+
+  .orbit-inspector-head span {
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--active-tech) 42%, var(--line));
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: .62rem;
+  }
+
+  .orbit-preview-tag {
+    border-color: var(--line) !important;
+    background: var(--surface-2);
+    color: var(--text) !important;
+  }
+
+  .orbit-inspector-copy p {
+    margin: 5px 0 0;
+    color: var(--muted);
+    font-size: .84rem;
+    line-height: 1.55;
+  }
+
+  .orbit-dock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .orbit-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font: .68rem 'DM Mono', monospace;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease, opacity .18s ease;
+  }
+
+  .orbit-pill i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tech-color);
+  }
+
+  .orbit-pill:hover:not(:disabled),
+  .orbit-pill:focus-visible,
+  .orbit-pill.is-active {
+    border-color: color-mix(in srgb, var(--tech-color) 72%, var(--line));
+    background: color-mix(in srgb, var(--tech-color) 11%, var(--surface));
+    color: var(--text);
+    outline: none;
+  }
+
+  .orbit-pill.is-dimmed {
+    opacity: .32;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 650px) {
+    .orbit-stage {
+      height: 300px;
+    }
+
+    .orbit-core {
+      width: 66px;
+      height: 66px;
+    }
+
+    .orbit-core-count {
+      font-size: 1rem;
+    }
+
+    .orbit-node {
+      gap: 6px;
+      padding: 4px 10px 4px 4px;
+    }
+
+    .orbit-node-badge {
+      width: 30px;
+      height: 30px;
+    }
+
+    .orbit-node-badge img {
+      width: 17px;
+      height: 17px;
+    }
+
+    .orbit-node-name {
+      font-size: .66rem;
+    }
+
+    .orbit-hint {
+      left: 14px;
+      right: auto;
+      font-size: .58rem;
+    }
+
+    .orbit-inspector {
+      align-items: flex-start;
+      padding: 16px;
+    }
+
+    .orbit-filter,
+    .orbit-toggle,
+    .orbit-pill {
+      min-height: 44px;
+      padding-inline: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orbit-toggle {
+      display: none;
+    }
+  }
+</style>

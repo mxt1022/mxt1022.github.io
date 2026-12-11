@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import ProjectCard from '../components/ProjectCard.astro';
+import TechStackOrbit from '../components/TechStackOrbit.astro';
 import Layout from '../layouts/Layout.astro';
 import { siteImages } from '../utils/images';
 import { formatDate, withBase } from '../utils/site';
@@ -36,6 +37,19 @@ const academicAreas = [
     title: 'Agent & Emerging Tools',
     description: '跟进 Agent 开发与前沿工具，通过小型项目验证其工程边界、使用体验与实际价值，而不只停留在信息收集。',
   },
+];
+
+const techStack = [
+  { name: 'C++', category: '语言', slug: 'cplusplus', color: '00599C', summary: '算法竞赛主力语言，用于 Codeforces 刷题、数据结构与解题模板实现。' },
+  { name: 'Python', category: '语言', slug: 'python', color: '3776AB', summary: '机器学习实验、数据处理、Kaggle 赛题脚本与自动化数据同步工具。' },
+  { name: 'Java', category: '语言', slug: 'openjdk', color: 'ED8B00', summary: '工程开发与面向对象程序设计实践，关注类型安全与系统结构。' },
+  { name: 'TypeScript', category: '语言', slug: 'typescript', color: '3178C6', summary: '前端交互逻辑、静态站点工程与强类型工具链开发。' },
+  { name: 'PyTorch', category: 'AI / ML', slug: 'pytorch', color: 'EE4C2C', summary: '深度学习模型搭建、训练流程实验与多模态/视觉任务实践。' },
+  { name: 'TensorFlow', category: 'AI / ML', slug: 'tensorflow', color: 'FF6F00', summary: '神经网络训练框架探索与模型部署生态实践。' },
+  { name: 'scikit-learn', category: 'AI / ML', slug: 'scikitlearn', color: 'F7931E', summary: '表格数据特征工程、交叉验证、基线模型与竞赛实验评估。' },
+  { name: 'Astro', category: 'Web', slug: 'astro', color: 'BC52EE', summary: '静态优先内容站点框架，用于构建并持续迭代本博客 mxt.log。' },
+  { name: 'Git', category: '工具', slug: 'git', color: 'F05032', summary: '版本控制、分支协作，以及配合 GitHub Actions 实现自动化工作流。' },
+  { name: 'Linux', category: '工具', slug: 'linux', color: 'FCC624', summary: '日常开发、命令行环境与实验训练服务器运维基础。' },
 ];
 
 const competitionItems = [
@@ -95,10 +109,11 @@ const personSchema = {
         <nav class="personal-menu" aria-label="页面内导航">
           <a href="#intro"><span>01</span> INTRO</a>
           <a href="#academic"><span>02</span> ACADEMIC</a>
-          <a href="#projects"><span>03</span> PROJECTS</a>
-          <a href="#competition"><span>04</span> COMPETITION</a>
-          <a href="#outputs"><span>05</span> OUTPUT</a>
-          <a href="#contact"><span>06</span> CONTACT</a>
+          <a href="#stack"><span>03</span> TECH STACK</a>
+          <a href="#projects"><span>04</span> PROJECTS</a>
+          <a href="#competition"><span>05</span> COMPETITION</a>
+          <a href="#outputs"><span>06</span> OUTPUT</a>
+          <a href="#contact"><span>07</span> CONTACT</a>
         </nav>
       </aside>
 
@@ -138,9 +153,18 @@ const personSchema = {
       </div>
     </section>
 
+    <section class="personal-section" id="stack">
+      <header>
+        <span class="eyebrow">03 / TECH STACK</span>
+        <h2>常用技术栈</h2>
+        <p>覆盖算法实现、机器学习实验、Web 开发与日常工程环境；可按分类筛选、拖拽旋转或点击查看详情。</p>
+      </header>
+      <TechStackOrbit items={techStack} />
+    </section>
+
     <section class="personal-section" id="projects">
       <header>
-        <span class="eyebrow">03 / PROJECTS</span>
+        <span class="eyebrow">04 / PROJECTS</span>
         <h2>项目实践</h2>
         <p>从可访问的成品到持续迭代的代码与实验。</p>
       </header>
@@ -153,7 +177,7 @@ const personSchema = {
 
     <section class="personal-section" id="competition">
       <header>
-        <span class="eyebrow">04 / COMPETITION</span>
+        <span class="eyebrow">05 / COMPETITION</span>
         <h2>竞赛经历</h2>
         <p>算法与机器学习双线推进，用时间轴保存每次策略与分数变化。</p>
       </header>
@@ -173,7 +197,7 @@ const personSchema = {
 
     <section class="personal-section" id="outputs">
       <header>
-        <span class="eyebrow">05 / SELECTED OUTPUT</span>
+        <span class="eyebrow">06 / SELECTED OUTPUT</span>
         <h2>近期输出</h2>
         <p>学习笔记与竞赛结果分组展示；对应同一比赛的方法笔记不在这里重复出现。</p>
       </header>
@@ -222,7 +246,7 @@ const personSchema = {
     </section>
 
     <section class="personal-contact" id="contact">
-      <span class="eyebrow">06 / CONTACT</span>
+      <span class="eyebrow">07 / CONTACT</span>
       <h2>一起交流算法、AI 与有趣的项目。</h2>
       <p>欢迎通过 GitHub 或邮件联系；关于博客本身的结构与技术栈，可以前往“关于本站”。</p>
       <div class="personal-actions">
