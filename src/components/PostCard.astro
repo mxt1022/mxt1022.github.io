@@ -11,9 +11,12 @@ interface Props {
   tags?: string[];
   featured?: boolean;
   status?: string;
+  readingMinutes?: number;
+  headingLevel?: 3 | 4;
 }
 
-const { title, description, date, href, label, tags = [], featured = false, status } = Astro.props;
+const { title, description, date, href, label, tags = [], featured = false, status, readingMinutes, headingLevel } = Astro.props;
+const Heading = headingLevel === 4 ? 'h4' : 'h3';
 const activeStatus = getActiveContentStatus(status);
 ---
 
@@ -21,11 +24,11 @@ const activeStatus = getActiveContentStatus(status);
   <div class="post-card__meta">
     <div class="post-card__meta-label">
       <span class="eyebrow">{label}</span>
-      {activeStatus && <span class="content-status">{activeStatus}</span>}
+      {readingMinutes ? <span>约 {readingMinutes} 分钟阅读</span> : activeStatus && <span class="content-status">{activeStatus}</span>}
     </div>
     <time datetime={date.toISOString()}>{formatDate(date)}</time>
   </div>
-  <h3><a href={withBase(href)}>{title}</a></h3>
+  <Heading class="post-card__title"><a href={withBase(href)}>{title}</a></Heading>
   <p>{description}</p>
   <div class="post-card__footer">
     <div class="tag-list" aria-label="标签">

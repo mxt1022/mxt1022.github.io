@@ -3,9 +3,11 @@ import { getCollection } from 'astro:content';
 import { createHash } from 'node:crypto';
 import Layout from '../layouts/Layout.astro';
 import PostCard from '../components/PostCard.astro';
-import { withBase } from '../utils/site';
+import { formatDate, withBase } from '../utils/site';
+import { contentDate, getReadingMinutes, latestFirst } from '../utils/content-status';
 
-const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort((a, b) => (b.data.updated ?? b.data.date).valueOf() - (a.data.updated ?? a.data.date).valueOf());
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(latestFirst);
+const latestNote = notes[0] && contentDate(notes[0]);
 const categories = ['全部', ...new Set(notes.map((note) => note.data.category))];
 const series = ['全部系列', ...new Set(notes.map((note) => note.data.series))];
 const tags = ['全部标签', ...new Set(notes.flatMap((note) => note.data.tags))].sort((a, b) => a === '全部标签' ? -1 : b === '全部标签' ? 1 : a.localeCompare(b, 'zh-CN'));
@@ -20,10 +22,12 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
   <header class="page-hero shell">
     <span class="eyebrow">KNOWLEDGE BASE / {notes.length} ENTRIES</span>
     <h1>学习记录</h1>
-    <p>这里只整理概念、代码和可复用方法；参赛阶段、提交策略与排行榜分数统一归入“竞赛经历”。</p>
+    <p>按主题查找概念、代码和可复用的方法。比赛策略与提交分数收录在「竞赛经历」。</p>
+    {latestNote && <p class="update-date">最近更新 <time datetime={latestNote.toISOString()}>{formatDate(latestNote)}</time></p>}
   </header>
 
-  <section class="section notes-library">
+  <section class="section notes-library" aria-labelledby="notes-title">
+    <h2 id="notes-title" class="visually-hidden">笔记列表</h2>
     <div class="shell">
       <div class="knowledge-toolbar">
         <label class="knowledge-search">
@@ -91,7 +95,7 @@ const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion
                 label={`${note.data.category} · ${note.data.relatedExperience ? '方法笔记' : '学习记录'}`}
                 href={`/notes/${note.id}/`}
                 featured={note.data.featured}
-                status={note.data.status}
+                readingMinutes={getReadingMinutes(note.body)}
               />
             </div>
           );

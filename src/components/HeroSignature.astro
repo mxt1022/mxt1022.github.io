@@ -153,6 +153,9 @@ const layers = [0, 1, 2, 3].map((layerIndex) =>
 
 <style>
   .hero-signature { width: min(100%, 344px); margin-top: 32px; }
+  @media (max-width: 560px) {
+    .hero-signature { width: min(100%, 270px); margin-top: 20px; }
+  }
   .signature-mark { display: block; width: 100%; height: auto; color: color-mix(in srgb, var(--text) 93%, var(--muted)); }
   .signature-meta {
     display: flex;

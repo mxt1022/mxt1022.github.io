@@ -51,12 +51,12 @@ const schemas = [websiteSchema, ...pageSchemas];
 const serializeSchema = (schema: Record<string, unknown>) =>
   JSON.stringify(schema).replace(/</g, '\\u003c');
 const nav = [
-  { href: '/', label: '首页' },
-  { href: '/profile/', label: '个人主页' },
-  { href: '/notes/', label: '学习记录' },
-  { href: '/projects/', label: '项目案例' },
-  { href: '/contests/', label: '竞赛经历' },
-  { href: '/about/', label: '关于本站' },
+  { href: '/', label: '首页', short: '首页' },
+  { href: '/profile/', label: '个人主页', short: '个人' },
+  { href: '/notes/', label: '学习记录', short: '学习' },
+  { href: '/projects/', label: '项目案例', short: '项目' },
+  { href: '/contests/', label: '竞赛经历', short: '竞赛' },
+  { href: '/about/', label: '关于本站', short: '关于' },
 ];
 const pageTransition = {
   forwards: {
@@ -150,14 +150,15 @@ const pageTransition = {
           <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" decoding="async" /></span>
           <BrandWordmark placement="header" />
         </a>
-        <nav aria-label="主导航">
+        <nav class="primary-nav" aria-label="主导航">
           {nav.map((item) => (
             <a
               class:list={{ active: currentPath === item.href || (item.href !== '/' && currentPath.startsWith(item.href)) }}
               href={withBase(item.href)}
+              aria-label={item.label}
               aria-current={currentPath === item.href || (item.href !== '/' && currentPath.startsWith(item.href)) ? 'page' : undefined}
             >
-              {item.label}
+              {item.short}<span class="nav-detail">{item.label.slice(item.short.length)}</span>
             </a>
           ))}
         </nav>
@@ -174,7 +175,7 @@ const pageTransition = {
             <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" loading="lazy" decoding="async" /></span>
             <BrandWordmark placement="footer" />
           </a>
-          <p>持续学习，持续复盘，持续输出。</p>
+          <p>学习笔记、项目案例与竞赛复盘。</p>
         </div>
         <div class="footer-links">
           <a href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub ↗</a>
@@ -254,6 +255,18 @@ const pageTransition = {
         event.newDocument.documentElement.dataset.theme = theme;
         event.newDocument.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f2ec' : '#0b0d0e');
       });
+      function revealCurrentPage() {
+        const nav = document.querySelector<HTMLElement>('.primary-nav');
+        const active = nav?.querySelector('[aria-current="page"]');
+        if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+        const bounds = nav.getBoundingClientRect();
+        const item = active.getBoundingClientRect();
+        if (item.left < bounds.left || item.right > bounds.right) {
+          nav.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2;
+        }
+      }
+      document.addEventListener('astro:page-load', revealCurrentPage);
+      window.addEventListener('resize', revealCurrentPage);
       document.addEventListener('astro:page-load', setupThemeToggle);
       document.addEventListener('astro:page-load', setupCodeCopyButtons);
     </script>

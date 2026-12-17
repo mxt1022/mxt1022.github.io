@@ -12,6 +12,7 @@ interface Props {
 }
 
 const { title, platform, progress, href, compact = false } = Astro.props;
+const SubmissionHeading = compact ? 'h4' : 'h3';
 const submissions = [...progress.submissions].sort((a, b) => a.time.valueOf() - b.time.valueOf());
 const hasRail = submissions.length > 1;
 const segmentDuration = Math.min(480, 1600 / Math.max(1, submissions.length - 1));
@@ -49,7 +50,7 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
           <span class="eyebrow">{progress.label}</span>
           {progress.demo && <span class="demo-badge">示例数据</span>}
         </div>
-        <h3>{href ? <a href={href}>{title}</a> : title}</h3>
+        <h2>提交时间轴</h2>
         <p>{platform} · {progress.metric} · {progress.goal === 'higher' ? '分数越高越好' : '分数越低越好'}</p>
       </div>
       {href && <a class="progress-link" href={href} aria-label={`查看 ${title} 的完整复盘`}>完整复盘 →</a>}
@@ -91,7 +92,7 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
             <div class="submission-heading">
               <div>
                 <time datetime={submission.time.toISOString()}>{formatTime(submission.time)}</time>
-                <h4>{submission.title}</h4>
+                <SubmissionHeading class="submission-title">{submission.title}</SubmissionHeading>
               </div>
               <div class="submission-score">
                 <strong>{formatScore(submission.score)}</strong>
@@ -168,17 +169,17 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
 </script>
 
 <style>
+  :global(html[data-theme='light']) .progress-card { --contest-ink: color-mix(in srgb, var(--contest-accent) 40%, var(--text)); }
   .progress-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
   .progress-card.compact { border: 0; border-radius: 0; background: var(--surface-2); }
   .progress-header { display: flex; justify-content: space-between; gap: 28px; align-items: start; padding: clamp(24px, 4vw, 36px); border-bottom: 1px solid var(--line); background: linear-gradient(135deg, color-mix(in srgb, var(--contest-accent) 11%, var(--surface)), var(--surface) 58%); }
   .progress-compact-header { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 16px clamp(24px, 4vw, 36px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .progress-kicker { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .progress-card .eyebrow { color: var(--contest-accent); }
+  .progress-card .eyebrow { color: var(--contest-ink, var(--contest-accent)); }
   .demo-badge { padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--contest-accent) 42%, var(--line)); border-radius: 999px; color: var(--muted); font: .65rem 'DM Mono', monospace; }
-  .progress-header h3 { margin: 12px 0 4px; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; }
-  .progress-header h3 a { text-decoration: none; }
+  .progress-header h2 { margin: 12px 0 4px; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; }
   .progress-header p { margin: 0; color: var(--muted); font-size: .8rem; }
-  .progress-link { flex: 0 0 auto; color: var(--contest-accent); text-decoration: none; font-weight: 700; font-size: .82rem; }
+  .progress-link { flex: 0 0 auto; color: var(--contest-ink, var(--contest-accent)); text-decoration: none; font-weight: 700; font-size: .82rem; }
   .progress-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-bottom: 1px solid var(--line); }
   .progress-stats div { min-width: 0; padding: 20px clamp(16px, 3vw, 26px); border-right: 1px solid var(--line); }
   .progress-stats div:last-child { border-right: 0; }
@@ -187,7 +188,7 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
   .submission-timeline { margin: 0; padding: 8px clamp(24px, 4vw, 36px) 18px; list-style: none; }
   .submission-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; }
   .submission-rail { --node-top: 30px; --node-size: 28px; position: relative; display: flex; justify-content: center; padding-top: var(--node-top); }
-  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: var(--node-size); height: var(--node-size); border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-accent); font: .64rem 'DM Mono', monospace; }
+  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: var(--node-size); height: var(--node-size); border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-ink, var(--contest-accent)); font: .64rem 'DM Mono', monospace; }
   .submission-pencil {
     position: absolute;
     top: calc(var(--node-top) + var(--node-size) / 2);
@@ -214,12 +215,12 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
   .submission-item:last-child .submission-content { border-bottom: 0; }
   .submission-heading { display: flex; justify-content: space-between; gap: 24px; align-items: start; }
   .submission-heading time { color: var(--muted); font-size: .68rem; }
-  .submission-heading h4 { margin: 5px 0 0; font-size: 1rem; }
+  .submission-heading .submission-title { margin: 5px 0 0; font-size: 1rem; }
   .submission-score { flex: 0 0 auto; text-align: right; }
   .submission-score strong, .submission-score span { display: block; font-family: 'DM Mono', monospace; }
   .submission-score strong { font-size: 1rem; }
   .submission-score span { margin-top: 3px; color: var(--muted); font-size: .68rem; }
-  .submission-score span.positive { color: var(--contest-accent); }
+  .submission-score span.positive { color: var(--contest-ink, var(--contest-accent)); }
   .submission-score span.negative { color: var(--orange); }
   .submission-content p { margin: 12px 0 0; color: var(--muted); }
   .submission-content small { display: block; margin-top: 8px; color: color-mix(in srgb, var(--muted) 78%, transparent); }

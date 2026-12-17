@@ -10,7 +10,8 @@ export function imageUrl(source: string) {
   return /^https?:\/\//.test(source) ? source : withBase(source);
 }
 
-const siteImage = (filename: string) => imageUrl(`/assets/images/${filename}`);
+export const siteIcon = (slug: string) => withBase(`/assets/icons/${slug}.svg`);
+const siteImage = (filename: string) => withBase(`/assets/images/${filename}`);
 
 const responsiveSet = (prefix: string, widths: number[]) => widths
   .map((width) => `${siteImage(`${prefix}-${width}.webp`)} ${width}w`)

@@ -6,14 +6,11 @@ import Layout from '../layouts/Layout.astro';
 import { siteImages } from '../utils/images';
 import { formatDate, withBase } from '../utils/site';
 import { absoluteSiteUrl } from '../utils/structured-data';
-import { getActiveContentStatus } from '../utils/content-status';
+import { contentDate, getActiveContentStatus, getReadingMinutes, latestFirst } from '../utils/content-status';
 
-const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-const experiences = (await getCollection('experiences', ({ data }) => !data.draft)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort((a, b) =>
-  (b.data.updated ?? b.data.date).valueOf() - (a.data.updated ?? a.data.date).valueOf()
-  || b.data.date.valueOf() - a.data.date.valueOf()
-);
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(latestFirst);
+const experiences = (await getCollection('experiences', ({ data }) => !data.draft)).sort(latestFirst);
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(latestFirst);
 const recentNoteOutputs = notes.filter((note) => !note.data.relatedExperience).slice(0, 3);
 const recentExperienceOutputs = experiences.slice(0, 3);
 const tagCount = new Set([...notes, ...experiences].flatMap((entry) => entry.data.tags)).size;
@@ -212,12 +209,11 @@ const personSchema = {
               <article class="personal-output">
                 <span class="personal-output-index">N{String(index + 1).padStart(2, '0')}</span>
                 <div>
-                  <span class="eyebrow">{entry.data.category} · 学习笔记</span>
-                  {getActiveContentStatus(entry.data.status) && <span class="content-status">{getActiveContentStatus(entry.data.status)}</span>}
-                  <h3><a href={withBase(`/notes/${entry.id}/`)}>{entry.data.title}</a></h3>
+                  <span class="eyebrow">{entry.data.category} · 学习笔记 · 约 {getReadingMinutes(entry.body)} 分钟阅读</span>
+                  <h4><a href={withBase(`/notes/${entry.id}/`)}>{entry.data.title}</a></h4>
                   <p>{entry.data.description}</p>
                 </div>
-                <time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.updated ?? entry.data.date)}</time>
+                <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
               </article>
             ))}
           </div>
@@ -234,10 +230,10 @@ const personSchema = {
                 <div>
                   <span class="eyebrow">{entry.data.type} · 结果记录</span>
                   {getActiveContentStatus(entry.data.status) && <span class="content-status">{getActiveContentStatus(entry.data.status)}</span>}
-                  <h3><a href={withBase(`/contests/${entry.id}/`)}>{entry.data.title}</a></h3>
+                  <h4><a href={withBase(`/contests/${entry.id}/`)}>{entry.data.title}</a></h4>
                   <p>{entry.data.description}</p>
                 </div>
-                <time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.updated ?? entry.data.date)}</time>
+                <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
               </article>
             ))}
           </div>
@@ -304,9 +300,9 @@ const personSchema = {
   .personal-output-list { border-top: 1px solid var(--line); }
   .personal-output { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 20px; padding: 27px 0; border-bottom: 1px solid var(--line); }
   .personal-output-index { padding-top: 4px; color: var(--muted); font: .68rem 'DM Mono', monospace; }
-  .personal-output h3 { margin: 5px 0 8px; font-size: 1.12rem; line-height: 1.35; }
-  .personal-output h3 a { text-decoration: none; transition: color .18s ease; }
-  .personal-output h3 a:hover { color: var(--accent); }
+  .personal-output h4 { margin: 5px 0 8px; font-size: 1.12rem; line-height: 1.35; }
+  .personal-output h4 a { text-decoration: none; transition: color .18s ease; }
+  .personal-output h4 a:hover { color: var(--accent); }
   .personal-output p { margin: 0; color: var(--muted); font-size: .82rem; }
   .personal-output time { color: var(--muted); font-size: .68rem; white-space: nowrap; }
   .personal-contact { margin: 0 0 96px; padding: clamp(34px, 6vw, 64px); border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface) 64%); scroll-margin-top: 96px; }
@@ -327,11 +323,13 @@ const personSchema = {
   }
   @media (max-width: 650px) {
     .personal-home { width: min(100% - 28px, 1120px); }
-    .personal-hero { grid-template-columns: 1fr; min-height: auto; padding: 64px 0 82px; }
+    .personal-hero { grid-template-columns: minmax(0, 1fr); min-height: auto; padding: 40px 0 56px; gap: 32px; }
     .personal-sidebar { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; }
     .personal-avatar-wrap, .personal-avatar { width: 112px; }
     .personal-avatar { height: 112px; border-radius: 20px; }
-    .personal-online { font-size: .52rem; white-space: normal; }
+    .personal-online { width: auto; font-size: .6rem; }
+    .personal-online i { flex: none; }
+    .personal-menu a { grid-template-columns: auto 1fr; gap: 6px; letter-spacing: .02em; }
     .personal-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-top: 0; }
     .personal-intro h1 { font-size: clamp(3.3rem, 16vw, 5rem); }
     .personal-stats { grid-template-columns: repeat(2, 1fr); margin-top: 36px; }
@@ -342,6 +340,14 @@ const personSchema = {
     .personal-experience { grid-template-columns: 1fr; gap: 9px; padding-left: 28px; }
     .personal-experience-list::before { left: 7px; }
     .personal-experience-marker { margin-left: -28px; }
+  }
+  @media (max-width: 400px) {
+    .personal-sidebar { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .personal-avatar-wrap { display: flex; align-items: center; gap: 20px; width: auto; }
+    .personal-avatar { width: 80px; height: 80px; }
+    .personal-online { margin: 0; font-size: .7rem; }
+    .personal-menu a { min-height: 38px; align-items: center; border-bottom: 1px solid var(--line); }
+    .personal-actions .button { padding-inline: 12px; font-size: .875rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .personal-section, .personal-contact { opacity: 1; transform: none; animation: none; }

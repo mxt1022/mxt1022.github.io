@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import BrandWordmark from '../components/BrandWordmark.astro';
-import { imageUrl, siteImages } from '../utils/images';
+import { siteIcon, siteImages } from '../utils/images';
 import { withBase } from '../utils/site';
 
 const siteStack = [
@@ -57,7 +57,7 @@ const contentMap = [
 ];
 ---
 
-<Layout title="关于本站" description="关于 mxt.log：一份持续更新的学习、竞赛与项目记录。">
+<Layout title="关于本站" description="关于 mxt.log：一份关于学习、竞赛与项目的记录。">
   <header class="page-hero shell">
     <span class="eyebrow">ABOUT THE SITE / HOW IT WORKS</span>
     <h1>关于这份<br />长期学习记录</h1>
@@ -89,7 +89,7 @@ const contentMap = [
         <section>
           <span class="eyebrow">WHY THIS BLOG</span>
           <h2>记录不是终点，而是一次重新理解。</h2>
-          <p>mxt.log 从早期的课程 Wiki 演进而来。它不包装“标准答案”，而是保留问题如何被拆解、实验怎样改进，以及哪些判断曾经出错。内容持续更新，也允许旧结论被新实践修正。</p>
+          <p>mxt.log 从早期的课程 Wiki 演进而来。它不包装“标准答案”，而是保留问题如何被拆解、实验怎样改进，以及哪些判断曾经出错。有了新的实践，我会补充记录，也会修正旧结论。</p>
         </section>
 
         <section>
@@ -116,7 +116,7 @@ const contentMap = [
                   <div class="tech-icon">
                     {item.slug ? (
                       <img
-                        src={imageUrl(`/assets/icons/${item.slug}.svg`)}
+                        src={siteIcon(item.slug)}
                         alt=""
                         width="28"
                         height="28"

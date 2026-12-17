@@ -5,7 +5,7 @@ import PostCard from '../../components/PostCard.astro';
 import { siteImages } from '../../utils/images';
 import { formatDate, withBase } from '../../utils/site';
 import { absoluteSiteUrl, createBreadcrumbSchema } from '../../utils/structured-data';
-import { getActiveContentStatus } from '../../utils/content-status';
+import { getActiveContentStatus, getReadingMinutes } from '../../utils/content-status';
 
 export async function getStaticPaths() {
   const notes = await getCollection('notes', ({ data }) => !data.draft);
@@ -16,8 +16,7 @@ interface Props { note: CollectionEntry<'notes'>; }
 const { note } = Astro.props;
 const { Content, headings } = await render(note);
 const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
-const contentLength = (note.body ?? '').replace(/\s+/g, '').length;
-const readingMinutes = Math.max(1, Math.ceil(contentLength / 450));
+const readingMinutes = getReadingMinutes(note.body);
 const activeStatus = getActiveContentStatus(note.data.status);
 const allNotes = await getCollection('notes', ({ data }) => !data.draft);
 const related = allNotes
@@ -149,7 +148,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
               tags={entry.data.tags}
               label={entry.data.series}
               href={`/notes/${entry.id}/`}
-              status={entry.data.status}
+              readingMinutes={getReadingMinutes(entry.body)}
             />
           ))}
         </div>

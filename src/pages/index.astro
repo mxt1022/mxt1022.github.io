@@ -3,13 +3,16 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import HeroSignature from '../components/HeroSignature.astro';
 import PostCard from '../components/PostCard.astro';
-import { withBase } from '../utils/site';
+import { formatDate, withBase } from '../utils/site';
+import { contentDate, getReadingMinutes, latestFirst } from '../utils/content-status';
 
-const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-const experiences = (await getCollection('experiences', ({ data }) => !data.draft)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(latestFirst);
+const experiences = (await getCollection('experiences', ({ data }) => !data.draft)).sort(latestFirst);
 const standaloneNotes = notes.filter((note) => !note.data.relatedExperience);
 const recentNotes = standaloneNotes.slice(0, 2);
 const recentExperiences = experiences.slice(0, 2);
+const latestNote = recentNotes[0] && contentDate(recentNotes[0]);
+const latestReview = recentExperiences[0] && contentDate(recentExperiences[0]);
 const noteCount = notes.length;
 const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
 ---
@@ -20,7 +23,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
       <div>
         <p class="hero-kicker"><span class="status-dot"></span> Learning in public · 2026</p>
         <h1>把学习过程<br /><span>编译成记录。</span></h1>
-        <p class="hero-intro">这里记录计算机科学、算法与人工智能的学习轨迹，也保存每次比赛从数据、思路到复盘的完整过程。</p>
+        <p class="hero-intro">记录计算机科学、算法与人工智能的学习过程，分享比赛思路、实验结果与赛后复盘。</p>
         <div class="hero-actions">
           <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <span aria-hidden="true">→</span></a>
           <a class="button" href={withBase('/contests/')}>查看竞赛经历</a>
@@ -30,10 +33,12 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
       <aside class="hero-panel" aria-label="博客概览">
         <div class="panel-top"><i></i><i></i><i></i></div>
         <div class="terminal">
-          <div><span class="prompt">$</span> whoami</div>
-          <div><strong>mxt / CS learner</strong></div><br />
-          <div><span class="prompt">$</span> ls ./focus</div>
-          <div><strong>algorithms&nbsp; ai&nbsp; systems</strong></div><br />
+          <div class="terminal-profile">
+            <div><span class="prompt">$</span> whoami</div>
+            <div><strong>mxt / CS learner</strong></div><br />
+            <div><span class="prompt">$</span> ls ./focus</div>
+            <div><strong>algorithms&nbsp; ai&nbsp; systems</strong></div><br />
+          </div>
           <div><span class="prompt">$</span> blog --stats</div>
           <div><strong>{String(noteCount).padStart(2, '0')}</strong> notes · <strong>{String(experiences.length).padStart(2, '0')}</strong> reviews · <strong>{String(tagCount).padStart(2, '0')}</strong> tags</div>
         </div>
@@ -53,6 +58,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
             <span class="eyebrow">KNOWLEDGE NOTES</span>
             <h3 id="recent-notes-title">学习记录</h3>
             <a href={withBase('/notes/')}>查看全部 →</a>
+            {latestNote && <p class="update-date">最近更新 <time datetime={latestNote.toISOString()}>{formatDate(latestNote)}</time></p>}
           </div>
           <div class="post-grid">
             {recentNotes.map((note, index) => (
@@ -64,7 +70,8 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
                 label={`${note.data.category} · 学习笔记`}
                 href={`/notes/${note.id}/`}
                 featured={index === 0}
-                status={note.data.status}
+                headingLevel={4}
+                readingMinutes={getReadingMinutes(note.body)}
               />
             ))}
           </div>
@@ -74,6 +81,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
             <span class="eyebrow">COMPETITION REVIEWS</span>
             <h3 id="recent-contests-title">竞赛复盘</h3>
             <a href={withBase('/contests/')}>查看全部 →</a>
+            {latestReview && <p class="update-date">最近更新 <time datetime={latestReview.toISOString()}>{formatDate(latestReview)}</time></p>}
           </div>
           <div class="post-grid">
             {recentExperiences.map((entry, index) => (
@@ -86,6 +94,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
                 href={`/contests/${entry.id}/`}
                 featured={index === 0}
                 status={entry.data.status}
+                headingLevel={4}
               />
             ))}
           </div>
@@ -126,7 +135,7 @@ const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
   .recent-output-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
   .recent-output-group { min-width: 0; }
   .recent-output-heading { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: end; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-  .recent-output-heading .eyebrow { grid-column: 1 / -1; }
+  .recent-output-heading .eyebrow, .recent-output-heading .update-date { grid-column: 1 / -1; }
   .recent-output-heading h3 { margin: 0; font-size: 1.25rem; }
   .recent-output-heading a { color: var(--muted); font-size: .76rem; text-decoration: none; transition: color .18s ease; }
   .recent-output-heading a:hover { color: var(--accent); }

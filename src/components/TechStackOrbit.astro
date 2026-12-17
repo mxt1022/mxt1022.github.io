@@ -1,5 +1,5 @@
 ---
-import { imageUrl } from '../utils/images';
+import { siteIcon } from '../utils/images';
 
 export interface TechStackItem {
   name: string;
@@ -24,7 +24,7 @@ const rawItems = items.map((item, index) => {
   const theta = index * goldenAngle;
   return {
     ...item,
-    iconSrc: imageUrl(`/assets/icons/${item.slug}.svg`),
+    iconSrc: siteIcon(item.slug),
     ux: Number((Math.cos(theta) * ringRadius).toFixed(4)),
     uy: Number(uy.toFixed(4)),
     uz: Number((Math.sin(theta) * ringRadius).toFixed(4)),
