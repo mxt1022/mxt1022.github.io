@@ -47,5 +47,19 @@
     "start_time": "2026-12-29T14:35:00+00:00",
     "duration": "3h",
     "url": "https://codeforces.com/contests/2301"
+  },
+  {
+    "name": "Hello 2027",
+    "platform": "Codeforces",
+    "start_time": "2027-01-05T14:35:00+00:00",
+    "duration": "3h",
+    "url": "https://codeforces.com/contests/2306"
+  },
+  {
+    "name": "Codeforces Round (Div. 2)",
+    "platform": "Codeforces",
+    "start_time": "2027-01-07T14:35:00+00:00",
+    "duration": "2h",
+    "url": "https://codeforces.com/contests/2307"
   }
 ]
