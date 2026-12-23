@@ -30,8 +30,8 @@ const { project, index = 0 } = Astro.props;
 </article>
 
 <style>
-  .project-card { display: flex; flex-direction: column; min-height: 330px; padding: 27px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 5%, var(--surface)), var(--surface)); transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .2s ease; }
-  .project-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); transform: translateY(-3px); }
+  .project-card { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 330px; padding: 27px; border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(ellipse 80% 60% at 0% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%), var(--card-bg); box-shadow: var(--card-shadow); transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .22s ease, box-shadow .24s ease; }
+  .project-card:hover { border-color: color-mix(in srgb, var(--accent) 52%, var(--line)); box-shadow: var(--card-shadow-hover); transform: translateY(-3px); }
   .project-card__top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font: .66rem 'DM Mono', monospace; }
   .project-card__top small { display: flex; align-items: center; gap: 7px; font: inherit; letter-spacing: .05em; }
   .project-card__top i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }

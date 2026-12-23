@@ -22,7 +22,13 @@ export const GET: APIRoute = ({ site }) => {
         <link rel="icon" type="image/png" sizes="64x64" href="${favicon}" />
         <link rel="shortcut icon" type="image/png" href="${favicon}" />
         <style>
-          :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b0d0e; color: #f2f4ed; }
+          :root {
+            color-scheme: dark;
+            font-family: system-ui, sans-serif;
+            background: radial-gradient(ellipse 56% 300px at 92% 0, #ffe0ae1c, transparent),
+              radial-gradient(ellipse 42% 220px at 70% 100px, #abcc5514, transparent), #0b0d0e;
+            color: #f2f4ed;
+          }
           * { box-sizing: border-box; }
           body { width: min(760px, calc(100% - 32px)); margin: 0 auto; padding: 64px 0 96px; line-height: 1.65; }
           header { padding-bottom: 32px; border-bottom: 1px solid #29302e; }

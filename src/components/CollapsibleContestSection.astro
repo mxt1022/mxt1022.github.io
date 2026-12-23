@@ -47,9 +47,9 @@ const {
 
 <style>
   .contest-section { padding: clamp(38px, 6vw, 64px) 0; }
-  .contest-section-fold { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
-  .contest-section-fold:hover { border-color: color-mix(in srgb, var(--accent) 46%, var(--line)); }
-  .contest-section-fold[open] { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); box-shadow: var(--shadow); }
+  .contest-section-fold { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card-bg); box-shadow: var(--card-shadow); transition: border-color .22s ease, box-shadow .24s ease; }
+  .contest-section-fold:hover { border-color: color-mix(in srgb, var(--accent) 46%, var(--line)); box-shadow: var(--card-shadow-hover); }
+  .contest-section-fold[open] { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); box-shadow: var(--card-shadow-hover); }
   .contest-section-summary { display: grid; grid-template-columns: minmax(240px, .82fr) minmax(300px, 1fr) auto; gap: clamp(24px, 4vw, 52px); align-items: end; padding: clamp(26px, 4vw, 40px); cursor: pointer; list-style: none; }
   .contest-section-summary::-webkit-details-marker { display: none; }
   .contest-section-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }

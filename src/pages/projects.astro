@@ -32,7 +32,7 @@ const activeCount = projects.filter((project) => project.data.status === '持续
 
   <style>
     .project-index { padding-top: 28px; }
-    .project-overview { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+    .project-overview { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
     .project-overview div { padding: 22px; border-right: 1px solid var(--line); }
     .project-overview div:last-child { border-right: 0; }
     .project-overview dt { color: var(--text); font: 500 1.8rem 'DM Mono', monospace; }

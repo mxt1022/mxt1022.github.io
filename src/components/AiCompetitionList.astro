@@ -167,7 +167,7 @@ const platformCount = new Set(experiences.map((entry) => entry.data.platform)).s
 
 <style>
   .ai-experience-list { display: grid; gap: clamp(18px, 3vw, 28px); }
-  .ai-overview { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .ai-overview { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
   .ai-overview div { padding: 20px; border-right: 1px solid var(--line); }
   .ai-overview div:last-child { border-right: 0; }
   .ai-overview dt { color: var(--text); font: 500 clamp(1.4rem, 3vw, 2rem) 'DM Mono', monospace; }
@@ -176,7 +176,8 @@ const platformCount = new Set(experiences.map((entry) => entry.data.platform)).s
   .ai-filter-bar button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: .68rem 'DM Mono', monospace; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
   .ai-filter-bar button:hover, .ai-filter-bar button:focus-visible, .ai-filter-bar button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); outline: none; }
   .ai-filter-bar > span { margin-left: auto; color: var(--muted); font: .68rem 'DM Mono', monospace; }
-  .ai-experience { display: block; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .ai-experience { display: block; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; transition: border-color .22s ease, box-shadow .24s ease; }
+  .ai-experience:hover, .ai-experience[open] { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
   .ai-experience[hidden] { display: none; }
   .ai-experience-intro { position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(250px, .52fr); gap: clamp(24px, 4vw, 54px); align-items: start; padding: clamp(26px, 4vw, 42px); cursor: pointer; list-style: none; }
   .ai-experience-intro::-webkit-details-marker { display: none; }

@@ -396,7 +396,7 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
 </script>
 
 <style is:global>
-  .cf-sync-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+  .cf-sync-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 18px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--card-bg)); box-shadow: var(--card-shadow); }
   .cf-sync-status { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .cf-sync-status > i { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 13%, transparent); }
   .cf-sync-status > i.is-stale { background: var(--orange); box-shadow: 0 0 0 5px color-mix(in srgb, var(--orange) 13%, transparent); }
@@ -408,8 +408,8 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
   .cf-sync-actions button:hover, .cf-sync-actions button:focus-visible, .cf-sync-actions a:hover, .cf-sync-actions a:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
   .cf-board { min-height: 280px; }
   .cf-overview { display: grid; grid-template-columns: minmax(280px, .78fr) minmax(0, 1.22fr); gap: 16px; }
-  .cf-profile-card, .cf-panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-  .cf-profile-card { padding: clamp(24px, 4vw, 36px); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 58%); }
+  .cf-profile-card, .cf-panel { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); transition: border-color .22s ease, box-shadow .24s ease; }
+  .cf-profile-card { padding: clamp(24px, 4vw, 36px); border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); background: radial-gradient(ellipse 85% 70% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%), var(--card-bg); }
   .cf-handle { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 18px 0 8px; text-decoration: none; font-size: clamp(1.75rem, 4vw, 3rem); font-weight: 800; line-height: 1.05; letter-spacing: -.05em; }
   .cf-handle span { color: var(--accent); font-size: .7em; }
   .cf-rank-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: .77rem 'DM Mono', monospace; }
@@ -446,7 +446,7 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
   .cf-bars { display: grid; gap: 11px; }
   .cf-bar-row { display: grid; grid-template-columns: 82px 1fr 28px; gap: 12px; align-items: center; color: var(--muted); font: .7rem 'DM Mono', monospace; }
   .cf-bar-track { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-  .cf-bar-track i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--accent); }
+  .cf-bar-track i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 76%, var(--surface)), var(--accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 32%, transparent); }
   .cf-bar-row strong { color: var(--text); text-align: right; }
   .cf-tags { display: flex; flex-wrap: wrap; gap: 8px; }
   .cf-tag { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font: .75rem 'DM Mono', monospace; }

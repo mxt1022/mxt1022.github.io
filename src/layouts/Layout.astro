@@ -143,6 +143,7 @@ const pageTransition = {
     </script>
   </head>
   <body>
+    <div class="ambient-light" aria-hidden="true"></div>
     <a class="skip-link" href="#content">跳到正文</a>
     <header class="site-header" transition:name="site-header" transition:animate="none">
       <div class="shell nav-wrap">
@@ -269,6 +270,33 @@ const pageTransition = {
       window.addEventListener('resize', revealCurrentPage);
       document.addEventListener('astro:page-load', setupThemeToggle);
       document.addEventListener('astro:page-load', setupCodeCopyButtons);
+
+      // Single delegated cursor-sheen tracker for desktop interactive cards.
+      const GLOW_CARD_SELECTOR = '.post-card, .project-card, .tech-item, .hero-panel, .profile-card, .personal-academic-card, .cf-profile-card, .cf-panel';
+      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+      const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      let glowCard: HTMLElement | null = null;
+      let glowX = 0;
+      let glowY = 0;
+      let glowRaf = 0;
+
+      const flushCardGlow = () => {
+        glowRaf = 0;
+        if (!glowCard || !glowCard.isConnected) return;
+        glowCard.style.setProperty('--mx', `${glowX.toFixed(1)}px`);
+        glowCard.style.setProperty('--my', `${glowY.toFixed(1)}px`);
+      };
+
+      document.addEventListener('pointermove', (event) => {
+        if (!finePointer.matches || !allowMotion.matches || !(event.target instanceof Element)) return;
+        const card = event.target.closest<HTMLElement>(GLOW_CARD_SELECTOR);
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        glowCard = card;
+        glowX = event.clientX - rect.left;
+        glowY = event.clientY - rect.top;
+        if (!glowRaf) glowRaf = requestAnimationFrame(flushCardGlow);
+      }, { passive: true });
     </script>
   </body>
 </html>

@@ -170,8 +170,8 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
 
 <style>
   :global(html[data-theme='light']) .progress-card { --contest-ink: color-mix(in srgb, var(--contest-accent) 40%, var(--text)); }
-  .progress-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
-  .progress-card.compact { border: 0; border-radius: 0; background: var(--surface-2); }
+  .progress-card { border: 1px solid var(--line); border-radius: 16px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
+  .progress-card.compact { border: 0; border-radius: 0; background: var(--surface-2); box-shadow: none; }
   .progress-header { display: flex; justify-content: space-between; gap: 28px; align-items: start; padding: clamp(24px, 4vw, 36px); border-bottom: 1px solid var(--line); background: linear-gradient(135deg, color-mix(in srgb, var(--contest-accent) 11%, var(--surface)), var(--surface) 58%); }
   .progress-compact-header { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 16px clamp(24px, 4vw, 36px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .progress-kicker { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

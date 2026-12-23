@@ -15,49 +15,124 @@ interface Props {
 
 const { items } = Astro.props;
 const categories = ['全部', ...new Set(items.map((item) => item.category))];
-const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+// Two intersecting real 3D circular orbital tracks shared by both the icon nodes
+// and the SVG bidirectional light sweeps (Track 0: 6 icons CW, Track 1: 4 icons CCW).
+const TRACKS = [
+  { radius: 1.02, pitch: 0.2, roll: -0.28, dir: 1 as const, count: Math.ceil(items.length * 0.6) },
+  { radius: 0.86, pitch: -0.26, roll: 0.48, dir: -1 as const, count: items.length - Math.ceil(items.length * 0.6) },
+];
+
+const ringPoint3D = (trackIndex: number, angle: number) => {
+  const { radius, pitch, roll } = TRACKS[trackIndex];
+  const lx = Math.cos(angle) * radius;
+  const lz = Math.sin(angle) * radius;
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const cr = Math.cos(roll);
+  const sr = Math.sin(roll);
+  // Tilt around X (pitch), then around Z (roll)
+  const y1 = -lz * sp;
+  const z1 = lz * cp;
+  const ux = lx * cr - y1 * sr;
+  const uy = lx * sr + y1 * cr;
+  const uz = z1;
+  return { ux, uy, uz };
+};
+
 const rawItems = items.map((item, index) => {
-  const uy = (1 - (2 * index + 1) / items.length) * 0.52;
-  const ringRadius = Math.sqrt(Math.max(0.16, 1 - uy * uy));
-  const theta = index * goldenAngle;
+  const track = index < TRACKS[0].count ? 0 : 1;
+  const slot = track === 0 ? index : index - TRACKS[0].count;
+  const totalOnTrack = TRACKS[track].count;
+  const angleOffset = track === 0 ? 0.15 : Math.PI / 4;
+  const angle = (slot / totalOnTrack) * Math.PI * 2 + angleOffset;
+  const { ux, uy, uz } = ringPoint3D(track, angle);
   return {
     ...item,
+    track,
+    angle: Number(angle.toFixed(4)),
     iconSrc: siteIcon(item.slug),
-    ux: Number((Math.cos(theta) * ringRadius).toFixed(4)),
+    ux: Number(ux.toFixed(4)),
     uy: Number(uy.toFixed(4)),
-    uz: Number((Math.sin(theta) * ringRadius).toFixed(4)),
+    uz: Number(uz.toFixed(4)),
   };
 });
 
 // Pre-compute initial SSR projection so the active item sits cleanly in the upper-right
-// foreground (never overlapping the central core) before client JS initializes.
+// foreground and both tracks render in exact lockstep before client JS initializes.
 const first = rawItems[0];
-const initRotY = Math.atan2(-first.ux, first.uz) + 0.28;
+const initRotY = Math.atan2(-first.ux, first.uz) + 0.3;
 const firstZ1 = -first.ux * Math.sin(initRotY) + first.uz * Math.cos(initRotY);
-const initRotX = clamp(Math.atan2(first.uy, firstZ1) + 0.48, -0.92, 0.92);
+const initRotX = clamp(Math.atan2(first.uy, firstZ1) + 0.56, -0.92, 0.92);
 const cosY0 = Math.cos(initRotY);
 const sinY0 = Math.sin(initRotY);
 const cosX0 = Math.cos(initRotX);
 const sinX0 = Math.sin(initRotX);
 const ssrFov = 3.25;
+const ssrWidth = 600;
+const ssrHeight = 380;
 const ssrRadiusX = 190;
 const ssrRadiusY = 104;
 
-const orbitItems = rawItems.map((item, index) => {
-  const x1 = item.ux * cosY0 + item.uz * sinY0;
-  const z1 = -item.ux * sinY0 + item.uz * cosY0;
-  const y2 = item.uy * cosX0 - z1 * sinX0;
-  const z2 = item.uy * sinX0 + z1 * cosX0;
+const projectSSR = (ux: number, uy: number, uz: number) => {
+  const x1 = ux * cosY0 + uz * sinY0;
+  const z1 = -ux * sinY0 + uz * cosY0;
+  const y2 = uy * cosX0 - z1 * sinX0;
+  const z2 = uy * sinX0 + z1 * cosX0;
   const perspective = ssrFov / (ssrFov - z2);
-  const px = x1 * ssrRadiusX * perspective;
-  const py = y2 * ssrRadiusY * perspective;
+  return {
+    px: x1 * ssrRadiusX * perspective,
+    py: y2 * ssrRadiusY * perspective,
+    z2,
+  };
+};
+
+const buildSplitTrackPathsSSR = (trackIndex: number) => {
+  const steps = 64;
+  const cx = ssrWidth * 0.5;
+  const cy = ssrHeight * 0.5;
+  const pts = Array.from({ length: steps }, (_, i) => {
+    const p3 = ringPoint3D(trackIndex, (i / steps) * Math.PI * 2);
+    const pr = projectSSR(p3.ux, p3.uy, p3.uz);
+    return { x: cx + pr.px, y: cy + pr.py, z: pr.z2 };
+  });
+  let front = '';
+  let back = '';
+  for (let i = 0; i < steps; i += 1) {
+    const a = pts[i];
+    const b = pts[(i + 1) % steps];
+    if (a.z > 0 && b.z > 0) {
+      front += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+    } else if (a.z <= 0 && b.z <= 0) {
+      back += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+    } else {
+      const t = -a.z / (b.z - a.z);
+      const mx = a.x + (b.x - a.x) * t;
+      const my = a.y + (b.y - a.y) * t;
+      if (a.z > 0) {
+        front += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}`;
+        back += `M${mx.toFixed(1)} ${my.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+      } else {
+        back += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}`;
+        front += `M${mx.toFixed(1)} ${my.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+      }
+    }
+  }
+  return { front, back };
+};
+
+const ssrTracks = [buildSplitTrackPathsSSR(0), buildSplitTrackPathsSSR(1)];
+
+const orbitItems = rawItems.map((item, index) => {
+  const { px, py, z2 } = projectSSR(item.ux, item.uy, item.uz);
   const depth = (z2 + 1) * 0.5;
   const isActive = index === 0;
   const scale = (0.7 + depth * 0.38) * (isActive ? 1.08 : 1);
   const opacity = isActive ? 1 : 0.48 + depth * 0.52;
-  const zIndex = Math.round(depth * 100);
+  const zIndex = z2 > 0
+    ? 53 + Math.round((depth - 0.5) * 94)
+    : 22 + Math.round(depth * 52);
   const compact = !isActive && z2 < 0.08;
   return {
     ...item,
@@ -96,18 +171,49 @@ const initial = orbitItems[0];
   </div>
 
   <div class="orbit-stage" data-orbit-stage>
+    <div class="orbit-reticle" aria-hidden="true"></div>
     <div class="orbit-aura" aria-hidden="true"></div>
-    <div class="orbit-rings" data-orbit-rings aria-hidden="true">
-      <span class="orbit-ring orbit-ring-a"></span>
-      <span class="orbit-ring orbit-ring-b"></span>
-      <span class="orbit-ring orbit-ring-c"></span>
-    </div>
+    <div class="orbit-spotlight" data-orbit-spotlight aria-hidden="true"></div>
+    <div class="orbit-floor-pool" aria-hidden="true"></div>
 
-    <svg class="orbit-connector" data-orbit-connector aria-hidden="true">
-      <line class="orbit-connector-line" data-orbit-line x1="0" y1="0" x2="0" y2="0" />
-      <circle class="orbit-connector-dot" data-orbit-dot cx="0" cy="0" r="2.5" />
+    <!-- Shared SVG gradients for the two real 3D track sweeps and connector beam -->
+    <svg class="orbit-defs" width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="orbit-sweep-grad-0" data-sweep-grad="0" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="var(--active-tech)" stop-opacity="0" />
+          <stop offset="68%" stop-color="var(--active-tech)" stop-opacity="0.58" />
+          <stop offset="100%" stop-color="var(--active-tech)" stop-opacity="0.98" />
+        </linearGradient>
+        <linearGradient id="orbit-sweep-grad-1" data-sweep-grad="1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0" />
+          <stop offset="68%" stop-color="var(--accent)" stop-opacity="0.5" />
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.95" />
+        </linearGradient>
+        <linearGradient id="orbit-connector-grad" data-orbit-grad gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="var(--active-tech)" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="var(--active-tech)" stop-opacity="0.95" />
+        </linearGradient>
+      </defs>
     </svg>
 
+    <!-- Back hemisphere of real 3D tracks + sweeps (behind center core) -->
+    <svg class="orbit-tracks orbit-tracks-back" viewBox={`0 0 ${ssrWidth} ${ssrHeight}`} data-tracks-svg="back" aria-hidden="true">
+      <path class="orbit-track-base is-back" data-track-back="0" d={ssrTracks[0].back} />
+      <path class="orbit-track-base is-back is-secondary" data-track-back="1" d={ssrTracks[1].back} />
+      <path class="orbit-track-sweep is-back" data-sweep-back="0" stroke="url(#orbit-sweep-grad-0)" d="" />
+      <path class="orbit-track-sweep is-back" data-sweep-back="1" stroke="url(#orbit-sweep-grad-1)" d="" />
+      <circle class="orbit-sweep-spark is-back" data-spark-back="0" cx="0" cy="0" r="2.2" />
+      <circle class="orbit-sweep-spark is-back is-accent" data-spark-back="1" cx="0" cy="0" r="2" />
+    </svg>
+
+    <!-- Pulsing optical connector from core to focused node -->
+    <svg class="orbit-connector" viewBox={`0 0 ${ssrWidth} ${ssrHeight}`} data-orbit-connector aria-hidden="true">
+      <line class="orbit-connector-line" data-orbit-line x1="0" y1="0" x2="0" y2="0" stroke="url(#orbit-connector-grad)" />
+      <circle class="orbit-connector-dot" data-orbit-dot cx="0" cy="0" r="2.6" />
+      <circle class="orbit-connector-pulse" data-orbit-pulse cx="0" cy="0" r="2.4" />
+    </svg>
+
+    <!-- Sculpted central core -->
     <div class="orbit-core" data-orbit-core aria-hidden="true">
       <span class="orbit-core-eyebrow mono">STACK</span>
       <strong class="orbit-core-count mono" data-orbit-core-count>{String(orbitItems.length).padStart(2, '0')}</strong>
@@ -117,6 +223,16 @@ const initial = orbitItems[0];
       </span>
     </div>
 
+    <!-- Front hemisphere of real 3D tracks + sweeps (in front of core, behind front icons) -->
+    <svg class="orbit-tracks orbit-tracks-front" viewBox={`0 0 ${ssrWidth} ${ssrHeight}`} data-tracks-svg="front" aria-hidden="true">
+      <path class="orbit-track-base is-front" data-track-front="0" d={ssrTracks[0].front} />
+      <path class="orbit-track-base is-front is-secondary" data-track-front="1" d={ssrTracks[1].front} />
+      <path class="orbit-track-sweep is-front" data-sweep-front="0" stroke="url(#orbit-sweep-grad-0)" d="" />
+      <path class="orbit-track-sweep is-front" data-sweep-front="1" stroke="url(#orbit-sweep-grad-1)" d="" />
+      <circle class="orbit-sweep-spark is-front" data-spark-front="0" cx="0" cy="0" r="2.6" />
+      <circle class="orbit-sweep-spark is-front is-accent" data-spark-front="1" cx="0" cy="0" r="2.3" />
+    </svg>
+
     <div class="orbit-field" data-orbit-field>
       {orbitItems.map((item, index) => (
         <button
@@ -125,6 +241,8 @@ const initial = orbitItems[0];
           class:list={['orbit-node', { 'is-active': index === 0, 'is-compact': item.compact }]}
           style={item.initStyle}
           data-orbit-node={index}
+          data-track={item.track}
+          data-angle={item.angle}
           data-ux={item.ux}
           data-uy={item.uy}
           data-uz={item.uz}
@@ -151,7 +269,7 @@ const initial = orbitItems[0];
     <div class="orbit-inspector-icon">
       <img src={initial.iconSrc} alt="" width="26" height="26" data-orbit-detail-icon />
     </div>
-    <div class="orbit-inspector-copy">
+    <div class="orbit-inspector-copy" data-orbit-detail-copy>
       <div class="orbit-inspector-head">
         <strong data-orbit-detail-name>{initial.name}</strong>
         <span class="mono" data-orbit-detail-category>{initial.category}</span>
@@ -184,17 +302,77 @@ const initial = orbitItems[0];
 <script>
   let orbitCleanup: (() => void) | undefined;
 
+  const TRACK_SPECS = [
+    { radius: 1.02, pitch: 0.2, roll: -0.28, dir: 1, nodeSpeed: 0.24, sweepSpeed: 0.96, arcLen: 1.45 },
+    { radius: 0.86, pitch: -0.26, roll: 0.48, dir: -1, nodeSpeed: 0.46, sweepSpeed: 0.88, arcLen: 1.55 },
+  ] as const;
+
+  const ringPoint3D = (trackIndex: number, angle: number) => {
+    const { radius, pitch, roll } = TRACK_SPECS[trackIndex];
+    const lx = Math.cos(angle) * radius;
+    const lz = Math.sin(angle) * radius;
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const cr = Math.cos(roll);
+    const sr = Math.sin(roll);
+    const y1 = -lz * sp;
+    const z1 = lz * cp;
+    return {
+      ux: lx * cr - y1 * sr,
+      uy: lx * sr + y1 * cr,
+      uz: z1,
+    };
+  };
+
+  // Pre-sample 64 unit-space points per real orbital track (computed once per module load).
+  const TRACK_SAMPLES = 64;
+  const PRECOMPUTED_RINGS = TRACK_SPECS.map((_, trackIndex) =>
+    Array.from({ length: TRACK_SAMPLES }, (_, i) => ringPoint3D(trackIndex, (i / TRACK_SAMPLES) * Math.PI * 2)),
+  );
+
   const setupTechOrbit = () => {
     orbitCleanup?.();
     orbitCleanup = undefined;
 
     const root = document.querySelector<HTMLElement>('[data-tech-orbit]');
     const stage = root?.querySelector<HTMLElement>('[data-orbit-stage]');
-    const rings = root?.querySelector<HTMLElement>('[data-orbit-rings]');
+    const spotlight = root?.querySelector<HTMLElement>('[data-orbit-spotlight]');
     const core = root?.querySelector<HTMLElement>('[data-orbit-core]');
+    const tracksBackSvg = root?.querySelector<SVGSVGElement>('[data-tracks-svg="back"]');
+    const tracksFrontSvg = root?.querySelector<SVGSVGElement>('[data-tracks-svg="front"]');
+    const trackBackEls = [
+      root?.querySelector<SVGPathElement>('[data-track-back="0"]'),
+      root?.querySelector<SVGPathElement>('[data-track-back="1"]'),
+    ];
+    const trackFrontEls = [
+      root?.querySelector<SVGPathElement>('[data-track-front="0"]'),
+      root?.querySelector<SVGPathElement>('[data-track-front="1"]'),
+    ];
+    const sweepBackEls = [
+      root?.querySelector<SVGPathElement>('[data-sweep-back="0"]'),
+      root?.querySelector<SVGPathElement>('[data-sweep-back="1"]'),
+    ];
+    const sweepFrontEls = [
+      root?.querySelector<SVGPathElement>('[data-sweep-front="0"]'),
+      root?.querySelector<SVGPathElement>('[data-sweep-front="1"]'),
+    ];
+    const sparkBackEls = [
+      root?.querySelector<SVGCircleElement>('[data-spark-back="0"]'),
+      root?.querySelector<SVGCircleElement>('[data-spark-back="1"]'),
+    ];
+    const sparkFrontEls = [
+      root?.querySelector<SVGCircleElement>('[data-spark-front="0"]'),
+      root?.querySelector<SVGCircleElement>('[data-spark-front="1"]'),
+    ];
+    const sweepGrads = [
+      root?.querySelector<SVGLinearGradientElement>('[data-sweep-grad="0"]'),
+      root?.querySelector<SVGLinearGradientElement>('[data-sweep-grad="1"]'),
+    ];
     const connector = root?.querySelector<SVGSVGElement>('[data-orbit-connector]');
+    const connectorGrad = root?.querySelector<SVGLinearGradientElement>('[data-orbit-grad]');
     const connectorLine = root?.querySelector<SVGLineElement>('[data-orbit-line]');
     const connectorDot = root?.querySelector<SVGCircleElement>('[data-orbit-dot]');
+    const connectorPulse = root?.querySelector<SVGCircleElement>('[data-orbit-pulse]');
     const dock = root?.querySelector<HTMLElement>('[data-orbit-dock]');
     const nodes = [...(root?.querySelectorAll<HTMLButtonElement>('[data-orbit-node]') ?? [])];
     const pills = [...(root?.querySelectorAll<HTMLButtonElement>('[data-orbit-pill]') ?? [])];
@@ -204,6 +382,7 @@ const initial = orbitItems[0];
     const coreCount = root?.querySelector<HTMLElement>('[data-orbit-core-count]');
     const coreLabel = root?.querySelector<HTMLElement>('[data-orbit-core-label]');
     const inspector = root?.querySelector<HTMLElement>('[data-orbit-inspector]');
+    const detailCopy = root?.querySelector<HTMLElement>('[data-orbit-detail-copy]');
     const previewTag = root?.querySelector<HTMLElement>('[data-orbit-preview-tag]');
     const detailIcon = root?.querySelector<HTMLImageElement>('[data-orbit-detail-icon]');
     const detailName = root?.querySelector<HTMLElement>('[data-orbit-detail-name]');
@@ -214,6 +393,8 @@ const initial = orbitItems[0];
 
     const points = nodes.map((el) => ({
       el,
+      track: Number(el.dataset.track || 0),
+      baseAngle: Number(el.dataset.angle || 0),
       ux: Number(el.dataset.ux || 0),
       uy: Number(el.dataset.uy || 0),
       uz: Number(el.dataset.uz || 1),
@@ -232,6 +413,7 @@ const initial = orbitItems[0];
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: no-preference)');
     const mobileQuery = window.matchMedia('(max-width: 650px)');
+    const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
     const shortestAngle = (from: number, to: number) => {
       const diff = (to - from) % (Math.PI * 2);
@@ -240,11 +422,17 @@ const initial = orbitItems[0];
       return diff;
     };
 
+    const trackPhases = [0, 0];
+    let orbitSpeedFactor = 1;
+
+    const currentPoint3D = (point: (typeof points)[number]) =>
+      ringPoint3D(point.track, point.baseAngle + trackPhases[point.track]);
+
     const focalAnglesFor = (point: (typeof points)[number]) => {
-      // Aim the focused node toward the upper-right foreground so it never overlaps the center core.
-      const nextY = Math.atan2(-point.ux, point.uz) + 0.28;
-      const z1 = -point.ux * Math.sin(nextY) + point.uz * Math.cos(nextY);
-      const nextX = clamp(Math.atan2(point.uy, z1) + 0.48, -0.92, 0.92);
+      const { ux, uy, uz } = currentPoint3D(point);
+      const nextY = Math.atan2(-ux, uz) + 0.3;
+      const z1 = -ux * Math.sin(nextY) + uz * Math.cos(nextY);
+      const nextX = clamp(Math.atan2(uy, z1) + 0.56, -0.92, 0.92);
       return { nextY, nextX };
     };
 
@@ -253,11 +441,12 @@ const initial = orbitItems[0];
 
     // Independent interaction states
     let activeIndex = 0;
+    let lastDisplayedIndex = -1;
     let pointerPreviewIndex = -1;
     let keyboardPreviewIndex = -1;
     let activeFilter = '全部';
     let userPaused = false;
-    let isParked = mobileQuery.matches; // Small screens start calm & readable; desktop gently orbits
+    let isParked = mobileQuery.matches;
     let inView = true;
     let docVisible = !document.hidden;
 
@@ -282,14 +471,19 @@ const initial = orbitItems[0];
     let suppressTimer = 0;
     let samples: { t: number; dRotY: number; dRotX: number }[] = [];
 
-    // Cached layout metrics (read only in measure())
+    // Cached layout & animation metrics
     let stageWidth = 600;
-    let stageHeight = 370;
-    let coreRadius = 42;
+    let stageHeight = 380;
+    let coreRadius = 44;
     let radiusX = 190;
     let radiusY = 104;
     let rafId = 0;
+    let spotRafId = 0;
+    let pendingSpotX = 0;
+    let pendingSpotY = 0;
     let lastTime = 0;
+    let pulsePhase = 0;
+    const sweepPhases = [0.6, 3.8];
 
     const getDisplayIndex = () => {
       if (pointerPreviewIndex >= 0 && matchesFilter(pointerPreviewIndex)) return pointerPreviewIndex;
@@ -298,6 +492,7 @@ const initial = orbitItems[0];
     };
 
     const isAutoSpinning = () => motionQuery.matches && !userPaused && !isParked;
+    const isSweeping = () => motionQuery.matches && !userPaused;
 
     const updateToggleUI = () => {
       const spinning = isAutoSpinning();
@@ -327,10 +522,19 @@ const initial = orbitItems[0];
 
       root.style.setProperty('--active-tech', item.color);
       if (coreLabel) coreLabel.textContent = activeFilter === '全部' ? item.category : activeFilter;
-      if (detailIcon) detailIcon.src = item.icon;
-      if (detailName) detailName.textContent = item.name;
-      if (detailCategory) detailCategory.textContent = item.category;
-      if (detailSummary) detailSummary.textContent = item.summary;
+      if (lastDisplayedIndex !== displayIndex) {
+        const shouldAnimateSwap = lastDisplayedIndex !== -1 && motionQuery.matches;
+        lastDisplayedIndex = displayIndex;
+        if (detailIcon) detailIcon.src = item.icon;
+        if (detailName) detailName.textContent = item.name;
+        if (detailCategory) detailCategory.textContent = item.category;
+        if (detailSummary) detailSummary.textContent = item.summary;
+        if (shouldAnimateSwap && detailCopy) {
+          detailCopy.classList.remove('is-swapping');
+          void detailCopy.offsetWidth;
+          detailCopy.classList.add('is-swapping');
+        }
+      }
       if (previewTag) previewTag.hidden = !isPreviewing;
       inspector?.classList.toggle('is-previewing', isPreviewing);
 
@@ -379,8 +583,8 @@ const initial = orbitItems[0];
         rotX = nextX;
         targetRotY = null;
         targetRotX = null;
-        stopLoop();
-        renderFrame();
+        renderFrame(0.016);
+        ensureLoop();
       }
     };
 
@@ -422,10 +626,117 @@ const initial = orbitItems[0];
 
       updateRovingTabindex(activeIndex);
       syncInspector();
-      renderFrame();
+      renderFrame(0.016);
+      ensureLoop();
     };
 
-    const updateConnector = () => {
+    const splitPolyline = (pts: { x: number; y: number; z: number }[], closed: boolean) => {
+      let front = '';
+      let back = '';
+      const count = closed ? pts.length : pts.length - 1;
+      for (let i = 0; i < count; i += 1) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if (a.z > 0 && b.z > 0) {
+          front += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+        } else if (a.z <= 0 && b.z <= 0) {
+          back += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+        } else {
+          const t = -a.z / (b.z - a.z);
+          const mx = a.x + (b.x - a.x) * t;
+          const my = a.y + (b.y - a.y) * t;
+          if (a.z > 0) {
+            front += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}`;
+            back += `M${mx.toFixed(1)} ${my.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+          } else {
+            back += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}`;
+            front += `M${mx.toFixed(1)} ${my.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+          }
+        }
+      }
+      return { front, back };
+    };
+
+    const renderTracks = (
+      cosY: number,
+      sinY: number,
+      cosX: number,
+      sinX: number,
+      fov: number,
+      dt: number,
+    ) => {
+      const cx = stageWidth * 0.5;
+      const cy = stageHeight * 0.5;
+      const project = (ux: number, uy: number, uz: number) => {
+        const x1 = ux * cosY + uz * sinY;
+        const z1 = -ux * sinY + uz * cosY;
+        const y2 = uy * cosX - z1 * sinX;
+        const z2 = uy * sinX + z1 * cosX;
+        const persp = fov / (fov - z2);
+        return { x: cx + x1 * radiusX * persp, y: cy + y2 * radiusY * persp, z: z2 };
+      };
+
+      const showSweeps = motionQuery.matches;
+
+      for (let t = 0; t < TRACK_SPECS.length; t += 1) {
+        const spec = TRACK_SPECS[t];
+        const ringPts = PRECOMPUTED_RINGS[t].map((p) => project(p.ux, p.uy, p.uz));
+        const { front, back } = splitPolyline(ringPts, true);
+        trackFrontEls[t]?.setAttribute('d', front);
+        trackBackEls[t]?.setAttribute('d', back);
+
+        if (showSweeps) {
+          if (!userPaused) {
+            const sweepScale = pointerPreviewIndex >= 0 ? 0.35 : 1;
+            sweepPhases[t] = (sweepPhases[t] + spec.dir * spec.sweepSpeed * sweepScale * dt + Math.PI * 2) % (Math.PI * 2);
+          }
+          const sweepSteps = 18;
+          const headAngle = sweepPhases[t];
+          const tailAngle = headAngle - spec.dir * spec.arcLen;
+          const arcPts = Array.from({ length: sweepSteps + 1 }, (_, i) => {
+            const angle = tailAngle + (headAngle - tailAngle) * (i / sweepSteps);
+            const p3 = ringPoint3D(t, angle);
+            return project(p3.ux, p3.uy, p3.uz);
+          });
+          const sweepPaths = splitPolyline(arcPts, false);
+          sweepFrontEls[t]?.setAttribute('d', sweepPaths.front);
+          sweepBackEls[t]?.setAttribute('d', sweepPaths.back);
+
+          const tail = arcPts[0];
+          const head = arcPts[arcPts.length - 1];
+          const grad = sweepGrads[t];
+          if (grad) {
+            grad.setAttribute('x1', tail.x.toFixed(1));
+            grad.setAttribute('y1', tail.y.toFixed(1));
+            grad.setAttribute('x2', head.x.toFixed(1));
+            grad.setAttribute('y2', head.y.toFixed(1));
+          }
+
+          const headFront = head.z > 0;
+          const sf = sparkFrontEls[t];
+          const sb = sparkBackEls[t];
+          if (sf) {
+            sf.setAttribute('cx', head.x.toFixed(1));
+            sf.setAttribute('cy', head.y.toFixed(1));
+            sf.style.opacity = headFront ? '1' : '0';
+          }
+          if (sb) {
+            sb.setAttribute('cx', head.x.toFixed(1));
+            sb.setAttribute('cy', head.y.toFixed(1));
+            sb.style.opacity = headFront ? '0' : '0.42';
+          }
+        } else {
+          sweepFrontEls[t]?.setAttribute('d', '');
+          sweepBackEls[t]?.setAttribute('d', '');
+          const sf = sparkFrontEls[t];
+          const sb = sparkBackEls[t];
+          if (sf) sf.style.opacity = '0';
+          if (sb) sb.style.opacity = '0';
+        }
+      }
+    };
+
+    const updateConnector = (dt: number) => {
       if (!connector || !connectorLine || !connectorDot) return;
       const targetIdx = getDisplayIndex();
       const target = points[targetIdx];
@@ -468,12 +779,30 @@ const initial = orbitItems[0];
       connectorLine.setAttribute('y1', y1.toFixed(1));
       connectorLine.setAttribute('x2', x2.toFixed(1));
       connectorLine.setAttribute('y2', y2.toFixed(1));
+      if (connectorGrad) {
+        connectorGrad.setAttribute('x1', x1.toFixed(1));
+        connectorGrad.setAttribute('y1', y1.toFixed(1));
+        connectorGrad.setAttribute('x2', x2.toFixed(1));
+        connectorGrad.setAttribute('y2', y2.toFixed(1));
+      }
       connectorDot.setAttribute('cx', x1.toFixed(1));
       connectorDot.setAttribute('cy', y1.toFixed(1));
+
+      if (connectorPulse) {
+        if (motionQuery.matches && !userPaused) {
+          pulsePhase = (pulsePhase + dt * 0.72) % 1;
+          connectorPulse.setAttribute('cx', (x1 + (x2 - x1) * pulsePhase).toFixed(1));
+          connectorPulse.setAttribute('cy', (y1 + (y2 - y1) * pulsePhase).toFixed(1));
+          connectorPulse.style.opacity = '1';
+        } else {
+          connectorPulse.style.opacity = '0';
+        }
+      }
+
       connector.classList.add('is-visible');
     };
 
-    const renderFrame = () => {
+    const renderFrame = (dt = 0.016) => {
       const cosY = Math.cos(rotY);
       const sinY = Math.sin(rotY);
       const cosX = Math.cos(rotX);
@@ -481,17 +810,18 @@ const initial = orbitItems[0];
       const fov = 3.25;
       const displayIndex = getDisplayIndex();
 
-      if (rings) {
-        rings.style.setProperty('--ring-tilt', `${(68 + rotX * 14).toFixed(2)}deg`);
-        rings.style.setProperty('--ring-spin', `${((rotY * 180) / Math.PI).toFixed(2)}deg`);
-      }
+      renderTracks(cosY, sinY, cosX, sinX, fov, dt);
 
       for (let i = 0; i < points.length; i += 1) {
         const p = points[i];
-        const x1 = p.ux * cosY + p.uz * sinY;
-        const z1 = -p.ux * sinY + p.uz * cosY;
-        const y2 = p.uy * cosX - z1 * sinX;
-        const z2 = p.uy * sinX + z1 * cosX;
+        const { ux, uy, uz } = currentPoint3D(p);
+        p.ux = ux;
+        p.uy = uy;
+        p.uz = uz;
+        const x1 = ux * cosY + uz * sinY;
+        const z1 = -ux * sinY + uz * cosY;
+        const y2 = uy * cosX - z1 * sinX;
+        const z2 = uy * sinX + z1 * cosX;
 
         const perspective = fov / (fov - z2);
         const px = x1 * radiusX * perspective;
@@ -503,7 +833,10 @@ const initial = orbitItems[0];
         const baseOpacity = 0.48 + depth * 0.52;
         const opacity = isDimmed ? baseOpacity * 0.22 : isHighlighted ? 1 : baseOpacity;
         const opacityStr = opacity.toFixed(2);
-        const zIndexStr = String(isDimmed ? Math.round(depth * 30) : Math.round(depth * 100));
+        const zIndexNum = isDimmed
+          ? (z2 > 0 ? 52 + Math.round((depth - 0.5) * 14) : 21 + Math.round(depth * 24))
+          : (z2 > 0 ? 53 + Math.round((depth - 0.5) * 94) : 22 + Math.round(depth * 52));
+        const zIndexStr = String(zIndexNum);
         const compact = !isHighlighted && z2 < 0.08;
 
         p.screenX = px;
@@ -525,18 +858,27 @@ const initial = orbitItems[0];
         }
       }
 
-      updateConnector();
+      const activePt = points[displayIndex];
+      if (activePt) {
+        stage.style.setProperty('--floor-x', `${(activePt.screenX * 0.16).toFixed(1)}px`);
+      }
+
+      updateConnector(dt);
     };
 
     const measure = () => {
       const rect = stage.getBoundingClientRect();
       stageWidth = Math.max(240, rect.width);
       stageHeight = Math.max(240, rect.height);
-      coreRadius = (core?.offsetWidth ?? 80) * 0.5;
+      coreRadius = (core?.offsetWidth ?? 86) * 0.5;
       radiusX = Math.max(76, Math.min(220, (stageWidth - 156) * 0.44));
       radiusY = Math.max(72, Math.min(112, (stageHeight - 108) * 0.44));
-      if (connector) connector.setAttribute('viewBox', `0 0 ${stageWidth} ${stageHeight}`);
-      renderFrame();
+      const vb = `0 0 ${stageWidth} ${stageHeight}`;
+      tracksBackSvg?.setAttribute('viewBox', vb);
+      tracksFrontSvg?.setAttribute('viewBox', vb);
+      connector?.setAttribute('viewBox', vb);
+      renderFrame(0.016);
+      ensureLoop();
     };
 
     const shouldKeepRunning = () => {
@@ -544,6 +886,7 @@ const initial = orbitItems[0];
       if (dragPhase === 'dragging') return true;
       if (targetRotY !== null || targetRotX !== null) return true;
       if (motionQuery.matches && (Math.abs(velY) > 0.002 || Math.abs(velX) > 0.002)) return true;
+      if (isSweeping()) return true;
       return isAutoSpinning();
     };
 
@@ -587,14 +930,23 @@ const initial = orbitItems[0];
           }
 
           if (isAutoSpinning()) {
-            const speedScale = pointerPreviewIndex >= 0 ? 0.16 : 1;
-            rotY += 0.3 * speedScale * dt;
+            const targetFactor = pointerPreviewIndex >= 0 ? 0.14 : 1;
+            orbitSpeedFactor += (targetFactor - orbitSpeedFactor) * (1 - Math.exp(-6.5 * dt));
+            // Differential Keplerian speeds: outer track glides slower CW, inner tilted track faster CCW
+            for (let t = 0; t < TRACK_SPECS.length; t += 1) {
+              const spec = TRACK_SPECS[t];
+              trackPhases[t] = (trackPhases[t] + spec.dir * spec.nodeSpeed * orbitSpeedFactor * dt + Math.PI * 2) % (Math.PI * 2);
+            }
+            // Subtle slow global precession keeps the 3D orbital planes breathing gently
+            rotY += 0.08 * orbitSpeedFactor * dt;
             rotX += (0.24 - rotX) * (1 - Math.exp(-0.9 * dt));
+          } else {
+            orbitSpeedFactor = 0;
           }
         }
       }
 
-      renderFrame();
+      renderFrame(dt);
 
       if (shouldKeepRunning()) {
         rafId = requestAnimationFrame(tick);
@@ -613,6 +965,31 @@ const initial = orbitItems[0];
       } else {
         stopLoop();
       }
+    };
+
+    // Cursor specular spotlight (desktop fine pointer + motion allowed)
+    const flushSpot = () => {
+      spotRafId = 0;
+      if (!spotlight) return;
+      spotlight.style.setProperty('--spot-x', `${pendingSpotX.toFixed(1)}px`);
+      spotlight.style.setProperty('--spot-y', `${pendingSpotY.toFixed(1)}px`);
+      spotlight.style.setProperty('--spot-alpha', '1');
+    };
+
+    const onStageHoverMove = (event: PointerEvent) => {
+      if (!spotlight || !finePointerQuery.matches || !motionQuery.matches) return;
+      const rect = stage.getBoundingClientRect();
+      pendingSpotX = event.clientX - rect.left;
+      pendingSpotY = event.clientY - rect.top;
+      if (!spotRafId) spotRafId = requestAnimationFrame(flushSpot);
+    };
+
+    const onStageHoverLeave = () => {
+      if (spotRafId) {
+        cancelAnimationFrame(spotRafId);
+        spotRafId = 0;
+      }
+      spotlight?.style.setProperty('--spot-alpha', '0');
     };
 
     const scheduleClickReset = () => {
@@ -639,7 +1016,6 @@ const initial = orbitItems[0];
         if (!cancelled && motionQuery.matches && samples.length > 0) {
           const now = performance.now();
           const latest = samples[samples.length - 1];
-          // If the pointer rested before release, drop residual inertia cleanly.
           if (now - latest.t <= 65) {
             const recent = samples.filter((sample) => now - sample.t <= 85);
             const span = Math.max(0.016, (now - recent[0].t) / 1000);
@@ -657,12 +1033,12 @@ const initial = orbitItems[0];
         }
       }
       samples = [];
-      renderFrame();
+      renderFrame(0.016);
       ensureLoop();
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (dragPhase !== 'idle') return; // Ignore secondary fingers
+      if (dragPhase !== 'idle') return;
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       dragPhase = 'candidate';
       activePointerId = event.pointerId;
@@ -682,7 +1058,6 @@ const initial = orbitItems[0];
         const totalDy = event.clientY - startY;
         const threshold = activePointerType === 'touch' ? 9 : 5;
 
-        // On touch devices, yield cleanly to vertical page scrolling.
         if (activePointerType === 'touch' && Math.abs(totalDy) > threshold && Math.abs(totalDy) > Math.abs(totalDx) * 1.15) {
           endGesture(true);
           return;
@@ -721,7 +1096,7 @@ const initial = orbitItems[0];
       samples.push({ t: now, dRotY, dRotX });
       if (samples.length > 8) samples.shift();
 
-      if (!motionQuery.matches) renderFrame();
+      if (!motionQuery.matches) renderFrame(0.016);
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -746,13 +1121,15 @@ const initial = orbitItems[0];
         if (dragPhase === 'dragging' || !matchesFilter(index)) return;
         pointerPreviewIndex = index;
         syncInspector();
-        renderFrame();
+        renderFrame(0.016);
+        ensureLoop();
       };
       const leave = () => {
         if (pointerPreviewIndex !== index) return;
         pointerPreviewIndex = -1;
         syncInspector();
-        renderFrame();
+        renderFrame(0.016);
+        ensureLoop();
       };
       const click = (event: MouseEvent) => {
         if (suppressNextClick && event.detail > 0) {
@@ -776,13 +1153,15 @@ const initial = orbitItems[0];
         if (!matchesFilter(index)) return;
         keyboardPreviewIndex = index;
         syncInspector();
-        renderFrame();
+        renderFrame(0.016);
+        ensureLoop();
       };
       const blur = () => {
         if (keyboardPreviewIndex !== index) return;
         keyboardPreviewIndex = -1;
         syncInspector();
-        renderFrame();
+        renderFrame(0.016);
+        ensureLoop();
       };
       const click = () => commitSelection(index, { animate: true, park: true, announce: true });
       pill.addEventListener('focus', focus);
@@ -835,21 +1214,21 @@ const initial = orbitItems[0];
         targetRotX = null;
       }
       updateToggleUI();
-      renderFrame();
+      renderFrame(0.016);
       ensureLoop();
     };
     toggleBtn?.addEventListener('click', onToggle);
 
     const onMotionChange = () => {
-      // Preserve userPaused independently; immediately halt interpolation/inertia when reduced.
       if (!motionQuery.matches) {
         targetRotY = null;
         targetRotX = null;
         velY = 0;
         velX = 0;
+        onStageHoverLeave();
       }
       updateToggleUI();
-      renderFrame();
+      renderFrame(0.016);
       ensureLoop();
     };
     motionQuery.addEventListener('change', onMotionChange);
@@ -861,6 +1240,8 @@ const initial = orbitItems[0];
     document.addEventListener('visibilitychange', onVisibility);
 
     stage.addEventListener('pointerdown', onPointerDown);
+    stage.addEventListener('pointermove', onStageHoverMove, { passive: true });
+    stage.addEventListener('pointerleave', onStageHoverLeave);
     stage.addEventListener('lostpointercapture', onLostCapture);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -886,10 +1267,13 @@ const initial = orbitItems[0];
 
     orbitCleanup = () => {
       window.clearTimeout(suppressTimer);
+      if (spotRafId) cancelAnimationFrame(spotRafId);
       stopLoop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       stage.removeEventListener('pointerdown', onPointerDown);
+      stage.removeEventListener('pointermove', onStageHoverMove);
+      stage.removeEventListener('pointerleave', onStageHoverLeave);
       stage.removeEventListener('lostpointercapture', onLostCapture);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -922,6 +1306,14 @@ const initial = orbitItems[0];
     border: 0;
   }
 
+  .orbit-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
   .orbit-showcase {
     display: grid;
     gap: 14px;
@@ -951,11 +1343,12 @@ const initial = orbitItems[0];
     padding: 5px 12px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    background: var(--surface);
+    background: var(--card-bg, var(--surface));
     color: var(--muted);
     font: .68rem 'DM Mono', monospace;
+    box-shadow: inset 0 1px 0 var(--rim-top, transparent);
     cursor: pointer;
-    transition: border-color .18s ease, background-color .18s ease, color .18s ease;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease, box-shadow .18s ease;
   }
 
   .orbit-filter:hover,
@@ -968,9 +1361,10 @@ const initial = orbitItems[0];
   }
 
   .orbit-filter.active {
-    border-color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 75%, var(--line));
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
     color: var(--text);
+    box-shadow: inset 0 1px 0 var(--rim-top-strong, transparent), 0 4px 14px color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .orbit-toggle-dot {
@@ -987,14 +1381,21 @@ const initial = orbitItems[0];
     box-shadow: none;
   }
 
+  /* Optical Instrument Stage + Colored Floor Pool */
   .orbit-stage {
+    --floor-x: 0px;
     position: relative;
-    height: 370px;
-    border: 1px solid var(--line);
+    height: 380px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, var(--line));
     border-radius: 16px;
     background:
-      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--active-tech) 10%, transparent), transparent 60%),
-      linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface));
+      radial-gradient(ellipse 74% 58% at 24% 8%, rgb(255 255 255 / .065), transparent 62%),
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--active-tech) 10%, transparent), transparent 56%),
+      linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 60%, var(--surface)), var(--bg));
+    box-shadow:
+      inset 0 1px 0 var(--rim-top, rgb(255 255 255 / .11)),
+      inset 0 -24px 48px rgb(0 0 0 / .28),
+      0 24px 60px rgb(0 0 0 / .24);
     overflow: hidden;
     user-select: none;
     touch-action: pan-y;
@@ -1002,75 +1403,170 @@ const initial = orbitItems[0];
     transition: border-color .24s ease;
   }
 
+  :global(:root[data-theme='light']) .orbit-stage {
+    border-color: color-mix(in srgb, var(--text) 10%, var(--line));
+    background:
+      radial-gradient(ellipse 76% 58% at 22% 6%, rgb(255 255 255 / .96), transparent 64%),
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--active-tech) 8%, transparent), transparent 56%),
+      linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--surface-2) 64%, var(--surface)));
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 -22px 44px rgb(34 42 36 / .06),
+      0 20px 52px rgb(34 42 36 / .09);
+  }
+
   .orbit-stage:hover {
-    border-color: color-mix(in srgb, var(--active-tech) 42%, var(--line));
+    border-color: color-mix(in srgb, var(--active-tech) 44%, var(--line));
   }
 
   .orbit-stage.is-dragging {
     cursor: grabbing;
   }
 
+  .orbit-reticle,
+  .orbit-spotlight,
+  .orbit-floor-pool {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .orbit-reticle {
+    background:
+      linear-gradient(90deg, transparent calc(50% - .5px), color-mix(in srgb, var(--text) 5.5%, transparent) 50%, transparent calc(50% + .5px)),
+      linear-gradient(0deg, transparent calc(50% - .5px), color-mix(in srgb, var(--text) 5.5%, transparent) 50%, transparent calc(50% + .5px)),
+      radial-gradient(circle at 50% 50%, transparent 118px, color-mix(in srgb, var(--text) 4.5%, transparent) 118.5px, transparent 119.5px),
+      radial-gradient(circle at 50% 50%, transparent 184px, color-mix(in srgb, var(--text) 3.5%, transparent) 184.5px, transparent 185.5px);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 26%, transparent 74%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 26%, transparent 74%);
+  }
+
   .orbit-aura {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 230px;
-    height: 230px;
+    width: 244px;
+    height: 244px;
     border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--active-tech) 16%, transparent), transparent 68%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--active-tech) 18%, transparent), transparent 68%);
     transform: translate(-50%, -50%);
     pointer-events: none;
-    transition: background .3s ease;
+    transition: background .32s ease;
   }
 
-  .orbit-rings {
-    --ring-tilt: 72deg;
-    --ring-spin: 0deg;
+  .orbit-spotlight {
+    --spot-x: 50%;
+    --spot-y: 34%;
+    --spot-alpha: 0;
+    opacity: var(--spot-alpha);
+    background: radial-gradient(240px circle at var(--spot-x) var(--spot-y), rgb(255 255 255 / .085), color-mix(in srgb, var(--active-tech) 9%, transparent) 42%, transparent 72%);
+    transition: opacity .32s ease;
+  }
+
+  :global(:root[data-theme='light']) .orbit-spotlight {
+    background: radial-gradient(240px circle at var(--spot-x) var(--spot-y), rgb(255 255 255 / .78), color-mix(in srgb, var(--active-tech) 8%, transparent) 42%, transparent 72%);
+  }
+
+  /* Colored Ambient Floor Pool */
+  .orbit-floor-pool {
+    top: auto;
+    bottom: 16px;
+    left: 50%;
+    right: auto;
+    width: min(66%, 340px);
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--active-tech) 32%, rgb(0 0 0 / .46)), color-mix(in srgb, var(--active-tech) 10%, rgb(0 0 0 / .14)) 46%, transparent 74%);
+    transform: translate3d(calc(-50% + var(--floor-x)), 0, 0);
+    transition: transform .4s ease, background .35s ease;
+  }
+
+  :global(:root[data-theme='light']) .orbit-floor-pool {
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--active-tech) 22%, rgb(28 36 30 / .12)), color-mix(in srgb, var(--active-tech) 7%, rgb(28 36 30 / .04)) 48%, transparent 74%);
+  }
+
+  /* Real 3D Projected Orbital Tracks + Bidirectional Glowing Sweeps */
+  .orbit-tracks {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
-    perspective: 760px;
+    overflow: visible;
   }
 
-  .orbit-ring {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    border-radius: 50%;
-    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-    transform-style: preserve-3d;
+  .orbit-tracks-back {
+    z-index: 20;
   }
 
-  .orbit-ring-a {
-    width: min(82%, 436px);
-    height: min(82%, 436px);
-    transform: translate(-50%, -50%) rotateX(var(--ring-tilt)) rotateZ(calc(var(--ring-spin) * 0.22 - 12deg));
+  .orbit-tracks-front {
+    z-index: 51;
   }
 
-  .orbit-ring-b {
-    width: min(63%, 332px);
-    height: min(63%, 332px);
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--active-tech) 34%, var(--line));
-    transform: translate(-50%, -50%) rotateX(calc(var(--ring-tilt) - 10deg)) rotateY(20deg) rotateZ(calc(var(--ring-spin) * -0.18 + 24deg));
+  .orbit-track-base {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 16%, var(--line));
+    stroke-width: 1.1;
+    stroke-linecap: round;
   }
 
-  .orbit-ring-c {
-    width: min(42%, 224px);
-    height: min(42%, 224px);
-    border-color: color-mix(in srgb, var(--line) 55%, transparent);
-    transform: translate(-50%, -50%) rotateX(calc(var(--ring-tilt) + 6deg)) rotateY(-16deg);
+  .orbit-track-base.is-back {
+    opacity: .34;
   }
 
+  .orbit-track-base.is-front {
+    opacity: .84;
+  }
+
+  .orbit-track-base.is-secondary {
+    stroke: color-mix(in srgb, var(--active-tech) 34%, var(--line));
+    stroke-dasharray: 4 5;
+  }
+
+  .orbit-track-sweep {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  .orbit-track-sweep.is-back {
+    stroke-width: 1.5;
+    opacity: .36;
+  }
+
+  .orbit-track-sweep.is-front {
+    stroke-width: 2.1;
+    opacity: .96;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--active-tech) 58%, transparent));
+  }
+
+  .orbit-sweep-spark {
+    fill: #ffffff;
+    opacity: 0;
+    filter: drop-shadow(0 0 6px var(--active-tech));
+  }
+
+  .orbit-sweep-spark.is-accent {
+    filter: drop-shadow(0 0 6px var(--accent));
+  }
+
+  :global(:root[data-theme='light']) .orbit-sweep-spark {
+    fill: var(--active-tech);
+  }
+
+  :global(:root[data-theme='light']) .orbit-sweep-spark.is-accent {
+    fill: var(--accent);
+  }
+
+  /* Pulsing Optical Connector Beam */
   .orbit-connector {
     position: absolute;
     inset: 0;
-    z-index: 48;
+    z-index: 49;
     width: 100%;
     height: 100%;
     pointer-events: none;
     opacity: 0;
-    transition: opacity .22s ease;
+    transition: opacity .24s ease;
   }
 
   .orbit-connector.is-visible {
@@ -1078,16 +1574,26 @@ const initial = orbitItems[0];
   }
 
   .orbit-connector-line {
-    stroke: color-mix(in srgb, var(--active-tech) 72%, var(--line));
-    stroke-width: 1.25;
-    stroke-dasharray: 3 4;
+    stroke-width: 1.5;
     stroke-linecap: round;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--active-tech) 65%, transparent));
   }
 
   .orbit-connector-dot {
     fill: var(--active-tech);
   }
 
+  .orbit-connector-pulse {
+    fill: #ffffff;
+    filter: drop-shadow(0 0 5px var(--active-tech));
+    transition: opacity .2s ease;
+  }
+
+  :global(:root[data-theme='light']) .orbit-connector-pulse {
+    fill: var(--active-tech);
+  }
+
+  /* Sculpted Machined Core */
   .orbit-core {
     position: absolute;
     top: 50%;
@@ -1097,15 +1603,40 @@ const initial = orbitItems[0];
     place-items: center;
     align-content: center;
     gap: 2px;
-    width: 82px;
-    height: 82px;
-    border: 1px solid color-mix(in srgb, var(--active-tech) 52%, var(--line));
+    width: 86px;
+    height: 86px;
+    border: 1px solid color-mix(in srgb, var(--active-tech) 48%, color-mix(in srgb, var(--text) 16%, var(--line)));
     border-radius: 50%;
-    background: var(--surface);
-    box-shadow: 0 10px 28px rgb(0 0 0 / .18), 0 0 0 7px color-mix(in srgb, var(--active-tech) 8%, transparent);
+    background:
+      radial-gradient(circle at 30% 22%, rgb(255 255 255 / .12), transparent 52%),
+      linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 86%, var(--surface)), color-mix(in srgb, var(--bg) 72%, var(--surface)));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .22),
+      inset 0 -2px 6px rgb(0 0 0 / .48),
+      0 14px 34px rgb(0 0 0 / .42),
+      0 0 0 8px color-mix(in srgb, var(--active-tech) 8%, transparent);
     transform: translate(-50%, -50%);
     pointer-events: none;
     transition: border-color .24s ease, box-shadow .24s ease;
+  }
+
+  .orbit-core::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    border: 1px dashed color-mix(in srgb, var(--text) 14%, transparent);
+  }
+
+  :global(:root[data-theme='light']) .orbit-core {
+    background:
+      radial-gradient(circle at 28% 20%, #ffffff, transparent 58%),
+      linear-gradient(160deg, #ffffff, color-mix(in srgb, var(--surface-2) 70%, #ffffff));
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 -2px 5px rgb(30 40 32 / .09),
+      0 14px 30px rgb(30 40 32 / .14),
+      0 0 0 8px color-mix(in srgb, var(--active-tech) 9%, transparent);
   }
 
   .orbit-core-eyebrow {
@@ -1149,6 +1680,7 @@ const initial = orbitItems[0];
     inset: 0;
   }
 
+  /* Machined Keycap Nodes */
   .orbit-node {
     position: absolute;
     top: 50%;
@@ -1157,13 +1689,25 @@ const initial = orbitItems[0];
     align-items: center;
     gap: 8px;
     padding: 5px 12px 5px 5px;
-    border: 1px solid color-mix(in srgb, var(--tech-color) 36%, var(--line));
+    border: 1px solid color-mix(in srgb, var(--tech-color) 34%, color-mix(in srgb, var(--text) 12%, var(--line)));
     border-radius: 999px;
-    background: var(--surface);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / .06), transparent 44%),
+      linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 74%, var(--surface)), var(--surface));
     color: var(--text);
-    box-shadow: 0 8px 20px rgb(0 0 0 / .18);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .16),
+      inset 0 -1px 0 rgb(0 0 0 / .34),
+      0 10px 24px rgb(0 0 0 / .32);
     cursor: pointer;
     transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, opacity .18s ease, padding .18s ease;
+  }
+
+  :global(:root[data-theme='light']) .orbit-node {
+    background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--surface) 92%, var(--surface-2)));
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 8px 20px rgb(32 40 34 / .1);
   }
 
   .orbit-stage.is-animating .orbit-node {
@@ -1173,7 +1717,7 @@ const initial = orbitItems[0];
   .orbit-node.is-compact {
     gap: 0;
     padding: 4px;
-    box-shadow: 0 4px 12px rgb(0 0 0 / .12);
+    box-shadow: inset 0 1px 0 var(--rim-top, rgb(255 255 255 / .12)), 0 4px 12px rgb(0 0 0 / .16);
   }
 
   .orbit-node.is-compact .orbit-node-name {
@@ -1188,10 +1732,27 @@ const initial = orbitItems[0];
   .orbit-node:hover:not(:disabled),
   .orbit-node.is-preview,
   .orbit-node.is-active {
-    border-color: color-mix(in srgb, var(--tech-color) 84%, var(--line));
-    background: color-mix(in srgb, var(--tech-color) 12%, var(--surface));
-    box-shadow: 0 12px 26px rgb(0 0 0 / .24), 0 0 0 4px color-mix(in srgb, var(--tech-color) 16%, transparent);
+    border-color: color-mix(in srgb, var(--tech-color) 84%, white);
+    background:
+      linear-gradient(135deg, color-mix(in srgb, var(--tech-color) 18%, transparent), transparent 56%),
+      linear-gradient(180deg, rgb(255 255 255 / .08), transparent 45%),
+      var(--surface);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .26),
+      0 16px 32px rgb(0 0 0 / .38),
+      0 0 24px -4px color-mix(in srgb, var(--tech-color) 44%, transparent);
     outline: none;
+  }
+
+  :global(:root[data-theme='light']) .orbit-node:hover:not(:disabled),
+  :global(:root[data-theme='light']) .orbit-node.is-preview,
+  :global(:root[data-theme='light']) .orbit-node.is-active {
+    border-color: color-mix(in srgb, var(--tech-color) 75%, var(--line));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--tech-color) 13%, #ffffff), #ffffff 68%);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 14px 28px rgb(32 40 34 / .14),
+      0 0 0 3px color-mix(in srgb, var(--tech-color) 16%, transparent);
   }
 
   .orbit-node-badge {
@@ -1202,6 +1763,11 @@ const initial = orbitItems[0];
     height: 32px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--tech-color) 16%, var(--surface-2));
+    transition: box-shadow .22s ease;
+  }
+
+  .orbit-node.is-active .orbit-node-badge {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tech-color) 48%, transparent), 0 0 14px color-mix(in srgb, var(--tech-color) 32%, transparent);
   }
 
   .orbit-node-badge img,
@@ -1236,27 +1802,32 @@ const initial = orbitItems[0];
     pointer-events: none;
   }
 
+  /* Inspector with Reflected Ambient Rim */
   .orbit-inspector {
     position: relative;
     display: flex;
     align-items: center;
     gap: 16px;
     padding: 18px 20px;
-    border: 1px solid color-mix(in srgb, var(--active-tech) 38%, var(--line));
+    border: 1px solid color-mix(in srgb, var(--active-tech) 36%, var(--line));
     border-radius: 14px;
-    background: var(--surface);
+    background:
+      radial-gradient(ellipse 62% 96% at 50% -24%, color-mix(in srgb, var(--active-tech) 14%, transparent), transparent 70%),
+      var(--card-bg, var(--surface));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--active-tech) 40%, var(--rim-top, rgb(255 255 255 / .1))),
+      var(--card-shadow, 0 10px 26px rgb(0 0 0 / .14));
     overflow: hidden;
-    transition: border-color .24s ease;
+    transition: border-color .24s ease, box-shadow .24s ease;
   }
 
   .orbit-inspector::after {
     content: '';
     position: absolute;
     inset: auto 0 0;
-    height: 2px;
-    background: var(--active-tech);
-    opacity: .8;
-    transition: background-color .24s ease;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--active-tech) 30%, var(--active-tech) 70%, transparent);
+    opacity: .85;
   }
 
   .orbit-inspector.is-previewing {
@@ -1271,11 +1842,21 @@ const initial = orbitItems[0];
     height: 48px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--active-tech) 14%, var(--surface-2));
+    box-shadow: inset 0 1px 0 var(--rim-top, transparent);
     transition: background-color .24s ease;
   }
 
   .orbit-inspector-copy {
     min-width: 0;
+  }
+
+  .orbit-inspector-copy.is-swapping {
+    animation: orbit-copy-swap .18s cubic-bezier(.22, 1, .36, 1);
+  }
+
+  @keyframes orbit-copy-swap {
+    from { opacity: .38; transform: translate3d(0, 4px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
 
   .orbit-inspector-head {
@@ -1324,11 +1905,12 @@ const initial = orbitItems[0];
     padding: 6px 12px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    background: var(--surface);
+    background: var(--card-bg, var(--surface));
     color: var(--muted);
     font: .68rem 'DM Mono', monospace;
+    box-shadow: inset 0 1px 0 var(--rim-top, transparent);
     cursor: pointer;
-    transition: border-color .18s ease, background-color .18s ease, color .18s ease, opacity .18s ease;
+    transition: border-color .18s ease, background-color .18s ease, color .18s ease, opacity .18s ease, box-shadow .18s ease;
   }
 
   .orbit-pill i {
@@ -1344,6 +1926,7 @@ const initial = orbitItems[0];
     border-color: color-mix(in srgb, var(--tech-color) 72%, var(--line));
     background: color-mix(in srgb, var(--tech-color) 11%, var(--surface));
     color: var(--text);
+    box-shadow: inset 0 1px 0 var(--rim-top-strong, transparent), 0 4px 14px color-mix(in srgb, var(--tech-color) 14%, transparent);
     outline: none;
   }
 
@@ -1354,12 +1937,12 @@ const initial = orbitItems[0];
 
   @media (max-width: 650px) {
     .orbit-stage {
-      height: 300px;
+      height: 310px;
     }
 
     .orbit-core {
-      width: 66px;
-      height: 66px;
+      width: 68px;
+      height: 68px;
     }
 
     .orbit-core-count {
@@ -1405,8 +1988,16 @@ const initial = orbitItems[0];
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .orbit-toggle {
+    .orbit-toggle,
+    .orbit-spotlight,
+    .orbit-connector-pulse,
+    .orbit-track-sweep,
+    .orbit-sweep-spark {
       display: none;
+    }
+
+    .orbit-inspector-copy.is-swapping {
+      animation: none;
     }
   }
 </style>
