@@ -12,9 +12,10 @@ export async function getStaticPaths() {
 interface Props { project: CollectionEntry<'projects'>; }
 const { project } = Astro.props;
 const { Content } = await render(project);
-const resolveHref = (href: string) => href.startsWith('http') || href.startsWith('mailto:') ? href : withBase(href);
+const resolveHref = (href: string) => (href.startsWith('http') || href.startsWith('mailto:') ? href : withBase(href));
 const projectPath = `/projects/${project.id}/`;
 const repository = project.data.links.find((link) => link.href.includes('github.com'))?.href;
+const isExperiment = project.data.status.includes('实验') || project.data.status.includes('归档');
 const projectSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
@@ -46,42 +47,48 @@ const projectBreadcrumbs = createBreadcrumbSchema([
   publishedTime={project.data.date}
   modifiedTime={project.data.updated ?? project.data.date}
 >
-  <header class="article-header project-header">
+  <header class="article-header">
     <div class="shell">
       <a class="back-link" href={withBase('/projects/')}>← 返回项目案例</a>
-      <span class="eyebrow">{project.data.status} / {project.data.role}</span>
-      <h1>{project.data.title}</h1>
+      <div class="project-hero-row">
+        <h1>{project.data.title}</h1>
+        <span class:list={['state-indicator', { 'is-warm': isExperiment }]}>
+          <i aria-hidden="true"></i>{project.data.status}
+        </span>
+      </div>
       <p>{project.data.description}</p>
       <div class="article-meta">
+        <span>{project.data.role}</span>
         <time datetime={project.data.date.toISOString()}>开始于 {formatDate(project.data.date)}</time>
         {project.data.updated && <span>更新于 {formatDate(project.data.updated)}</span>}
       </div>
-      <div class="project-links">
-        {project.data.links.map((link, index) => (
-          <a
-            class:list={['button', { primary: index === 0 }]}
-            href={resolveHref(link.href)}
-            target={link.href.startsWith('http') ? '_blank' : undefined}
-            rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
-          >
-            {link.label}{link.href.startsWith('http') ? ' ↗' : ' →'}
-          </a>
-        ))}
-      </div>
+      {project.data.links.length > 0 && (
+        <div class="project-links">
+          {project.data.links.map((link, index) => (
+            <a
+              class={index === 0 ? 'button primary' : 'inline-link'}
+              href={resolveHref(link.href)}
+              target={link.href.startsWith('http') ? '_blank' : undefined}
+              rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
+            >
+              {link.label}{link.href.startsWith('http') ? ' ↗' : ' →'}
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   </header>
 
   <div class="project-detail shell">
     <aside class="project-facts">
-      <span class="eyebrow">PROJECT PROFILE</span>
       <dl>
         <div><dt>状态</dt><dd>{project.data.status}</dd></div>
         <div><dt>角色</dt><dd>{project.data.role}</dd></div>
-        <div><dt>技术栈</dt><dd>{project.data.stack.join(' · ')}</dd></div>
+        <div><dt>核心技术</dt><dd>{project.data.stack.join(' · ')}</dd></div>
       </dl>
       {project.data.highlights.length > 0 && (
-        <div class="project-highlights">
-          <strong>关键内容</strong>
+        <div class="project-facts-highlights">
+          <strong class="item-title">关键要点</strong>
           <ul>{project.data.highlights.map((item) => <li>{item}</li>)}</ul>
         </div>
       )}
@@ -90,22 +97,61 @@ const projectBreadcrumbs = createBreadcrumbSchema([
   </div>
 
   <style>
-    .project-header :global(.shell) { max-width: 1120px; }
-    .project-header h1 { max-width: 920px; }
-    .project-links { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 28px; }
-    .project-detail { display: grid; grid-template-columns: 270px minmax(0, 760px); justify-content: center; gap: clamp(48px, 8vw, 100px); align-items: start; }
-    .project-facts { position: sticky; top: 108px; margin: 56px 0; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); }
-    .project-facts dl { margin: 20px 0 0; }
-    .project-facts dl div { padding: 13px 0; border-bottom: 1px solid var(--line); }
-    .project-facts dt { color: var(--muted); font: .62rem 'DM Mono', monospace; text-transform: uppercase; }
-    .project-facts dd { margin: 5px 0 0; font-size: .82rem; }
-    .project-highlights { margin-top: 24px; }
-    .project-highlights strong { font-size: .78rem; }
-    .project-highlights ul { display: grid; gap: 9px; margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: .76rem; }
+    .project-hero-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+    .project-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+      margin-top: 24px;
+    }
+    .project-detail {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 740px);
+      justify-content: center;
+      gap: clamp(40px, 7vw, 88px);
+      align-items: start;
+    }
+    .project-facts {
+      position: sticky;
+      top: 96px;
+      padding: 48px 0;
+    }
+    .project-facts dl { margin: 0; border-top: 1px solid var(--line); }
+    .project-facts dl div { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .project-facts dt { color: var(--muted); font-size: var(--text-sm); }
+    .project-facts dd { margin: 4px 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--text); }
+    .project-facts-highlights { margin-top: 24px; }
+    .project-facts-highlights ul {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: var(--text-sm);
+    }
+    .project-facts-highlights li { position: relative; padding-left: 16px; }
+    .project-facts-highlights li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.7em;
+      width: 7px;
+      height: 1.5px;
+      background: var(--accent);
+      opacity: 0.75;
+    }
 
-    @media (max-width: 820px) {
+    @media (max-width: 960px) {
       .project-detail { grid-template-columns: 1fr; gap: 0; }
-      .project-facts { position: static; margin: 40px 0 0; }
+      .project-facts { position: static; padding: 32px 0 0; }
     }
   </style>
 </Layout>

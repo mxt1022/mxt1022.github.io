@@ -1,6 +1,5 @@
 ---
 import { getCollection } from 'astro:content';
-import ProjectCard from '../components/ProjectCard.astro';
 import TechStackOrbit from '../components/TechStackOrbit.astro';
 import Layout from '../layouts/Layout.astro';
 import { siteImages } from '../utils/images';
@@ -17,21 +16,18 @@ const tagCount = new Set([...notes, ...experiences].flatMap((entry) => entry.dat
 
 const academicAreas = [
   {
-    index: '01',
-    meta: 'FOUNDATIONS',
     title: 'Computer Science',
+    focus: '系统与抽象基础',
     description: '围绕程序设计、数据结构、计算机系统、操作系统与网络建立基础，通过 CS61A、CSAPP 等课程笔记持续补全知识结构。',
   },
   {
-    index: '02',
-    meta: 'STUDY & REPRODUCTION',
     title: 'Machine Learning',
+    focus: '复现与验证设计',
     description: '关注监督学习、特征工程、验证设计与深度学习，把概念理解落实到可复现的实验、结果分析和竞赛实践。',
   },
   {
-    index: '03',
-    meta: 'EXPLORATION',
-    title: 'Agent & Emerging Tools',
+    title: 'Agent 与前沿工具',
+    focus: '工程边界探索',
     description: '跟进 Agent 开发与前沿工具，通过小型项目验证其工程边界、使用体验与实际价值，而不只停留在信息收集。',
   },
 ];
@@ -51,24 +47,17 @@ const techStack = [
 
 const competitionItems = [
   {
-    marker: 'ALGORITHM',
-    title: 'Codeforces 训练',
-    meta: 'InsaneArrogant',
+    label: '算法训练 · InsaneArrogant',
+    title: 'Codeforces 持续参赛与补题',
     description: '持续参加比赛、补题并记录 Rating 变化，把做题数量转化为可复用的问题识别、建模与实现能力。',
   },
   {
-    marker: 'AI',
-    title: '机器学习竞赛',
-    meta: 'Kaggle · 天池 · Datawhale',
-    description: '围绕真实赛题建立 Baseline，逐次记录提交时间、改进策略、验证结果和排行榜分数。',
-  },
-  {
-    marker: 'METHOD',
-    title: '提交时间轴与复盘',
-    meta: 'SCORE · STRATEGY · REVIEW',
-    description: '用时间轴还原每次实验为什么发生、带来了什么变化，并保留失败路径，形成下一次竞赛可以直接复用的经验。',
+    label: '机器学习竞赛 · Kaggle · 天池 · Datawhale',
+    title: '提交时间轴与误差分析',
+    description: '围绕真实赛题建立 Baseline，逐次记录提交时间、改进策略、验证结果与排行榜分数，并保留失败路径。',
   },
 ];
+
 const personSchema = {
   '@context': 'https://schema.org',
   '@type': 'Person',
@@ -87,286 +76,338 @@ const personSchema = {
   description="mxt1022 的个人主页：学术学习、项目实践、算法与 AI 竞赛经历，以及持续技术输出。"
   structuredData={personSchema}
 >
-  <div class="personal-home">
-    <section class="personal-hero">
-      <aside class="personal-sidebar" aria-label="个人主页目录">
-        <div class="personal-avatar-wrap">
+  <div class="shell">
+    <section class="profile-opening" id="intro">
+      <aside class="profile-rail" aria-label="个人主页目录">
+        <div class="avatar-frame">
           <img
-            class="personal-avatar"
             src={siteImages.avatar.profile}
             srcset={siteImages.avatar.profileSrcSet}
-            sizes="(max-width: 760px) 112px, (max-width: 1120px) 160px, 184px"
+            sizes="(max-width: 760px) 128px, 176px"
             alt="雨景中的 mxt1022 个人头像"
-            width="184"
-            height="184"
+            width="176"
+            height="176"
             decoding="async"
           />
-          <span class="personal-online"><i></i> RP++ RP→+∞ · Learning never stops</span>
         </div>
-        <nav class="personal-menu" aria-label="页面内导航">
-          <a href="#intro"><span>01</span> INTRO</a>
-          <a href="#academic"><span>02</span> ACADEMIC</a>
-          <a href="#stack"><span>03</span> TECH STACK</a>
-          <a href="#projects"><span>04</span> PROJECTS</a>
-          <a href="#competition"><span>05</span> COMPETITION</a>
-          <a href="#outputs"><span>06</span> OUTPUT</a>
-          <a href="#contact"><span>07</span> CONTACT</a>
+        <nav class="rail-nav" aria-label="页面内导航" data-profile-rail>
+          <a href="#intro" class="is-current">个人简介</a>
+          <a href="#academic">学术学习</a>
+          <a href="#stack">常用技术栈</a>
+          <a href="#projects">项目实践</a>
+          <a href="#competition">竞赛经历</a>
+          <a href="#outputs">近期输出</a>
+          <a href="#contact">联系方式</a>
         </nav>
       </aside>
 
-      <div class="personal-intro" id="intro">
-        <span class="eyebrow">PERSONAL HOMEPAGE / MXT1022</span>
-        <h1>你好，我是<br /><span>mxt1022</span></h1>
-        <p class="personal-role">Engineer · Algorithms · Artificial Intelligence</p>
-        <p class="personal-lead">初入职场的一名点点点工程师，关注程序设计、机器学习竞赛、Agent 开发与其他前沿工具和项目。这个页面集中展示我的学习方向、项目实践、竞赛经历与近期输出。</p>
-        <div class="personal-actions">
-          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a class="button" href={withBase('/contests/')}>竞赛记录</a>
-          <a class="button" href="mailto:mxt1022@outlook.com">Email</a>
+      <div class="profile-intro-block">
+        <h1 class="display-title">你好，我是 <span class="accent">mxt1022</span></h1>
+        <p class="profile-role-line">Engineer · Algorithms · Artificial Intelligence</p>
+        <p class="body-copy">初入职场的一名点点点工程师，关注程序设计、机器学习竞赛、Agent 开发与前沿工具实践。这个页面集中展示我的学习主线、常用技术栈、项目实践、竞赛经历与近期输出。</p>
+        <div class="profile-actions">
+          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">访问 GitHub ↗</a>
+          <a class="inline-link" href={withBase('/contests/')}>查看竞赛记录 →</a>
+          <a class="inline-link" href="mailto:mxt1022@outlook.com">Email ↗</a>
         </div>
-        <dl class="personal-stats" aria-label="个人主页内容统计">
-          <div><dt>{String(notes.length).padStart(2, '0')}</dt><dd>学习记录</dd></div>
-          <div><dt>{String(projects.length).padStart(2, '0')}</dt><dd>项目实践</dd></div>
-          <div><dt>{String(experiences.length).padStart(2, '0')}</dt><dd>竞赛复盘</dd></div>
-          <div><dt>{String(tagCount).padStart(2, '0')}</dt><dd>知识标签</dd></div>
-        </dl>
+        <div class="profile-summary-bar" aria-label="个人主页内容统计">
+          <span><strong>{notes.length}</strong> 篇学习记录</span>
+          <span><strong>{projects.length}</strong> 个项目实践</span>
+          <span><strong>{experiences.length}</strong> 篇竞赛复盘</span>
+          <span><strong>{tagCount}</strong> 个知识标签</span>
+        </div>
       </div>
     </section>
 
-    <section class="personal-section" id="academic">
-      <header>
-        <span class="eyebrow">02 / ACADEMIC</span>
-        <h2>学术与课程学习</h2>
-        <p>以课程、复现和小型实验建立能够继续延伸的知识主线。</p>
+    <section class="profile-band" id="academic">
+      <header class="profile-band-aside">
+        <h2 class="section-title">学术与课程学习</h2>
+        <p class="meta-text">以课程、复现和小型实验建立能够持续延伸的知识主线。</p>
       </header>
-      <div class="personal-academic-grid">
+      <div class="academic-ledger">
         {academicAreas.map((area) => (
-          <article class="personal-academic-card">
-            <div><span>{area.index}</span><small>{area.meta}</small></div>
-            <h3>{area.title}</h3>
-            <p>{area.description}</p>
+          <article class="academic-col">
+            <h3 class="item-title">{area.title}</h3>
+            <p class="body-copy">{area.description}</p>
+            <span class="meta-text">{area.focus}</span>
           </article>
         ))}
       </div>
     </section>
 
-    <section class="personal-section" id="stack">
-      <header>
-        <span class="eyebrow">03 / TECH STACK</span>
-        <h2>常用技术栈</h2>
-        <p>覆盖算法实现、机器学习实验、Web 开发与日常工程环境；可按分类筛选、拖拽旋转或点击查看详情。</p>
+    <section class="profile-band" id="stack">
+      <header class="profile-band-aside">
+        <h2 class="section-title">常用技术栈</h2>
+        <p class="meta-text">内外双轨反向差速运转；可按分类筛选、拖拽 3D 视角或点击图标查看详情。</p>
       </header>
       <TechStackOrbit items={techStack} />
     </section>
 
-    <section class="personal-section" id="projects">
-      <header>
-        <span class="eyebrow">04 / PROJECTS</span>
-        <h2>项目实践</h2>
-        <p>从可访问的成品到持续迭代的代码与实验。</p>
+    <section class="profile-band" id="projects">
+      <header class="profile-band-aside">
+        <h2 class="section-title">项目实践</h2>
+        <p class="meta-text">从线上可访问成品到持续迭代的代码仓库与竞赛实验。</p>
       </header>
-      <div class="personal-project-grid">
+      <div class="editorial-list profile-list-top">
         {projects.map((project, index) => (
-          <ProjectCard project={project} index={index} />
-        ))}
-      </div>
-    </section>
-
-    <section class="personal-section" id="competition">
-      <header>
-        <span class="eyebrow">05 / COMPETITION</span>
-        <h2>竞赛经历</h2>
-        <p>算法与机器学习双线推进，用时间轴保存每次策略与分数变化。</p>
-      </header>
-      <div class="personal-experience-list">
-        {competitionItems.map((item) => (
-          <article class="personal-experience">
-            <div class="personal-experience-marker"><i></i><span>{item.marker}</span></div>
-            <div>
-              <h3>{item.title}</h3>
-              <span class="personal-experience-meta">{item.meta}</span>
-              <p>{item.description}</p>
+          <article class="editorial-entry">
+            <div class="entry-meta-row">
+              <span class:list={{ 'entry-meta-accent': index === 0 }}>{project.data.status} · {project.data.role}</span>
+              <time datetime={(project.data.updated ?? project.data.date).toISOString()}>
+                {formatDate(project.data.updated ?? project.data.date)}
+              </time>
             </div>
+            <h3 class="entry-link-title">
+              <a href={withBase(`/projects/${project.id}/`)}>{project.data.title}</a>
+            </h3>
+            <p class="body-copy">{project.data.description}</p>
           </article>
         ))}
       </div>
     </section>
 
-    <section class="personal-section" id="outputs">
-      <header>
-        <span class="eyebrow">06 / SELECTED OUTPUT</span>
-        <h2>近期输出</h2>
-        <p>学习笔记与竞赛结果分组展示；对应同一比赛的方法笔记不在这里重复出现。</p>
+    <section class="profile-band" id="competition">
+      <header class="profile-band-aside">
+        <h2 class="section-title">竞赛经历</h2>
+        <p class="meta-text">算法与机器学习双线推进，用时间轴保存每次策略与分数变化。</p>
       </header>
-      <div class="personal-output-groups">
-        <section class="personal-output-group" aria-labelledby="profile-note-outputs">
-          <div class="personal-output-group-heading">
-            <span class="eyebrow">KNOWLEDGE NOTES</span>
-            <h3 id="profile-note-outputs">学习记录</h3>
-          </div>
-          <div class="personal-output-list">
-            {recentNoteOutputs.map((entry, index) => (
-              <article class="personal-output">
-                <span class="personal-output-index">N{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <span class="eyebrow">{entry.data.category} · 学习笔记 · 约 {getReadingMinutes(entry.body)} 分钟阅读</span>
-                  <h4><a href={withBase(`/notes/${entry.id}/`)}>{entry.data.title}</a></h4>
-                  <p>{entry.data.description}</p>
-                </div>
-                <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
-              </article>
-            ))}
-          </div>
-        </section>
-        <section class="personal-output-group" aria-labelledby="profile-contest-outputs">
-          <div class="personal-output-group-heading">
-            <span class="eyebrow">COMPETITION REVIEWS</span>
-            <h3 id="profile-contest-outputs">竞赛复盘</h3>
-          </div>
-          <div class="personal-output-list">
-            {recentExperienceOutputs.map((entry, index) => (
-              <article class="personal-output">
-                <span class="personal-output-index">C{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <span class="eyebrow">{entry.data.type} · 结果记录</span>
-                  {getActiveContentStatus(entry.data.status) && <span class="content-status">{getActiveContentStatus(entry.data.status)}</span>}
-                  <h4><a href={withBase(`/contests/${entry.id}/`)}>{entry.data.title}</a></h4>
-                  <p>{entry.data.description}</p>
-                </div>
-                <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
-              </article>
-            ))}
-          </div>
-        </section>
+      <div class="editorial-list profile-list-top">
+        {competitionItems.map((item, index) => (
+          <article class="editorial-entry">
+            <div class="entry-meta-row">
+              <span class:list={{ 'entry-meta-accent': index === 0 }}>{item.label}</span>
+              <a class="accent-link" href={withBase('/contests/')}>查看竞赛页 →</a>
+            </div>
+            <h3 class="entry-link-title">
+              <a href={withBase('/contests/')}>{item.title}</a>
+            </h3>
+            <p class="body-copy">{item.description}</p>
+          </article>
+        ))}
       </div>
     </section>
 
-    <section class="personal-contact" id="contact">
-      <span class="eyebrow">07 / CONTACT</span>
-      <h2>一起交流算法、AI 与有趣的项目。</h2>
-      <p>欢迎通过 GitHub 或邮件联系；关于博客本身的结构与技术栈，可以前往“关于本站”。</p>
-      <div class="personal-actions">
-        <a class="button primary" href="mailto:mxt1022@outlook.com">mxt1022@outlook.com</a>
-        <a class="button" href={withBase('/about/')}>关于本站</a>
+    <section class="profile-band" id="outputs">
+      <header class="profile-band-aside">
+        <h2 class="section-title">近期输出</h2>
+        <p class="meta-text">精选最新学习笔记与竞赛复盘。</p>
+      </header>
+      <div class="profile-outputs-grid">
+        <div>
+          <div class="profile-sub-head">
+            <h3 class="item-title">学习记录</h3>
+            <a class="accent-link" href={withBase('/notes/')}>全部 →</a>
+          </div>
+          <div class="editorial-list">
+            {recentNoteOutputs.map((entry) => (
+              <article class="editorial-entry">
+                <div class="entry-meta-row">
+                  <span>{entry.data.category} · 约 {getReadingMinutes(entry.body)} 分钟</span>
+                  <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
+                </div>
+                <h4 class="entry-link-title">
+                  <a href={withBase(`/notes/${entry.id}/`)}>{entry.data.title}</a>
+                </h4>
+                <p class="body-copy">{entry.data.description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div class="profile-sub-head">
+            <h3 class="item-title">竞赛复盘</h3>
+            <a class="accent-link" href={withBase('/contests/')}>全部 →</a>
+          </div>
+          <div class="editorial-list">
+            {recentExperienceOutputs.map((entry) => {
+              const activeStatus = getActiveContentStatus(entry.data.status);
+              return (
+                <article class="editorial-entry">
+                  <div class="entry-meta-row">
+                    <span>{entry.data.type}{activeStatus ? ` · ${activeStatus}` : ''}</span>
+                    <time datetime={contentDate(entry).toISOString()}>{formatDate(contentDate(entry))}</time>
+                  </div>
+                  <h4 class="entry-link-title">
+                    <a href={withBase(`/contests/${entry.id}/`)}>{entry.data.title}</a>
+                  </h4>
+                  <p class="body-copy">{entry.data.description}</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-band" id="contact">
+      <header class="profile-band-aside">
+        <h2 class="section-title">联系与交流</h2>
+      </header>
+      <div class="profile-contact-body">
+        <p class="body-copy">欢迎一起交流算法、人工智能与有趣的工程项目；关于本站的结构与建站技术栈，可以前往「关于本站」。</p>
+        <div class="profile-actions">
+          <a class="button primary" href="mailto:mxt1022@outlook.com">mxt1022@outlook.com</a>
+          <a class="inline-link" href={withBase('/about/')}>了解关于本站 →</a>
+        </div>
       </div>
     </section>
   </div>
 </Layout>
 
+<script>
+  let profileSpyCleanup: (() => void) | undefined;
+
+  const setupProfileRailSpy = () => {
+    profileSpyCleanup?.();
+    profileSpyCleanup = undefined;
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-profile-rail] a')];
+    if (!links.length || !('IntersectionObserver' in window)) return;
+    const sections = links
+      .map((a) => document.querySelector<HTMLElement>(a.getAttribute('href') || ''))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (!sections.length) return;
+
+    const io = new IntersectionObserver((entries) => {
+      const hit = entries.find((entry) => entry.isIntersecting);
+      if (!hit) return;
+      const hash = `#${hit.target.id}`;
+      links.forEach((link) => link.classList.toggle('is-current', link.getAttribute('href') === hash));
+    }, { rootMargin: '-18% 0px -65% 0px' });
+
+    sections.forEach((section) => io.observe(section));
+    profileSpyCleanup = () => io.disconnect();
+  };
+
+  document.addEventListener('astro:page-load', setupProfileRailSpy);
+  document.addEventListener('astro:before-swap', () => {
+    profileSpyCleanup?.();
+    profileSpyCleanup = undefined;
+  });
+</script>
+
 <style>
-  .personal-home { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
-  .personal-hero { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(52px, 9vw, 112px); min-height: calc(100vh - 73px); padding: clamp(70px, 10vw, 120px) 0; align-items: center; }
-  .personal-sidebar { align-self: start; }
-  .personal-avatar-wrap { position: relative; width: 184px; }
-  .personal-avatar {
-    display: block;
-    width: 184px;
-    height: 184px;
+  .profile-opening {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 96px);
+    padding: clamp(44px, 6vw, 76px) 0 clamp(56px, 7vw, 84px);
+    align-items: start;
+    scroll-margin-top: 84px;
+  }
+  .profile-rail {
+    position: sticky;
+    top: 96px;
+    display: grid;
+    gap: 28px;
+  }
+  .avatar-frame {
+    width: 176px;
+    height: 176px;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-elevated);
+  }
+  .avatar-frame img {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
-    border-top-color: rgb(var(--key-light) / .84);
-    border-radius: 28px;
-    background: #0b0d0e;
-    box-shadow: 0 0 0 5px rgb(var(--fill-light) / .07), var(--shadow),
-      26px -32px 74px -26px rgb(var(--key-light) / .26),
-      -10px 34px 98px -22px rgb(var(--fill-light) / .31);
-    transform: rotate(-1.5deg);
-    transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+    transition: transform 280ms var(--ease-out);
   }
-  .personal-avatar:hover { transform: rotate(0deg) translateY(-3px); }
-  .personal-online { display: flex; align-items: center; gap: 8px; width: max-content; margin-top: 17px; color: var(--muted); font: 500 .63rem 'DM Mono', monospace; letter-spacing: .04em; }
-  .personal-online i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 13%, transparent); }
-  .personal-menu { display: grid; gap: 2px; margin-top: 38px; }
-  .personal-menu a { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 7px 0; color: var(--muted); text-decoration: none; font: .67rem 'DM Mono', monospace; letter-spacing: .08em; transition: color .18s ease; }
-  .personal-menu a span { color: color-mix(in srgb, var(--muted) 48%, transparent); }
-  .personal-menu a:hover { color: var(--accent); }
-  .personal-intro { max-width: 760px; scroll-margin-top: 100px; }
-  .personal-intro h1 { margin: 16px 0 18px; font-size: clamp(3.6rem, 8vw, 7rem); line-height: .93; letter-spacing: -.075em; }
-  .personal-intro h1 span { color: var(--accent); font: 400 .72em/1.25 'Homemade Apple', 'Segoe Print', cursive; letter-spacing: -.065em; }
-  .personal-role { margin: 0; color: var(--text); font: 500 .78rem 'DM Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
-  .personal-lead { max-width: 700px; margin: 26px 0 0; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.18rem); }
-  .personal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
-  .personal-stats { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 720px; margin: 46px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .personal-stats div { padding: 20px 16px 20px 0; }
-  .personal-stats dt { color: var(--text); font: 500 1.6rem 'DM Mono', monospace; }
-  .personal-stats dd { margin: 4px 0 0; color: var(--muted); font-size: .74rem; }
-  .personal-section { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: clamp(40px, 8vw, 96px); padding: 96px 0; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
-  .personal-section > header h2 { margin: 9px 0 0; font-size: 1.5rem; }
-  .personal-section > header p { margin: 16px 0 0; color: var(--muted); font-size: .82rem; }
-  .personal-academic-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .personal-academic-card { position: relative; overflow: hidden; min-height: 270px; padding: 24px; border: 1px solid var(--line); border-radius: 13px; background: var(--card-bg); box-shadow: var(--card-shadow); transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .22s ease, box-shadow .24s ease; }
-  .personal-academic-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--card-shadow-hover); }
-  .personal-academic-card > div { display: flex; justify-content: space-between; gap: 12px; color: var(--accent); font: .7rem 'DM Mono', monospace; }
-  .personal-academic-card small { color: var(--muted); font-size: .58rem; letter-spacing: .05em; text-align: right; }
-  .personal-academic-card h3 { margin: 72px 0 10px; font-size: 1.02rem; }
-  .personal-academic-card p { margin: 0; color: var(--muted); font-size: .82rem; }
-  .personal-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .personal-experience-list { position: relative; }
-  .personal-experience-list::before { content: ''; position: absolute; top: 10px; bottom: 10px; left: 7px; width: 1px; background: var(--line); }
-  .personal-experience { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 22px; padding: 0 0 38px; }
-  .personal-experience:last-child { padding-bottom: 0; }
-  .personal-experience-marker { position: relative; display: flex; align-items: center; gap: 13px; padding-top: 5px; }
-  .personal-experience-marker i { position: relative; z-index: 1; width: 15px; height: 15px; border: 4px solid var(--bg); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .personal-experience-marker span, .personal-experience-meta { color: var(--muted); font: .64rem 'DM Mono', monospace; letter-spacing: .06em; }
-  .personal-experience h3 { margin: 0 0 3px; font-size: 1.1rem; }
-  .personal-experience p { margin: 11px 0 0; color: var(--muted); font-size: .85rem; }
-  .personal-output-groups { display: grid; gap: 38px; }
-  .personal-output-group-heading { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 10px; }
-  .personal-output-group-heading h3 { margin: 0; font-size: 1rem; }
-  .personal-output-list { border-top: 1px solid var(--line); }
-  .personal-output { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 20px; padding: 27px 0; border-bottom: 1px solid var(--line); }
-  .personal-output-index { padding-top: 4px; color: var(--muted); font: .68rem 'DM Mono', monospace; }
-  .personal-output h4 { margin: 5px 0 8px; font-size: 1.12rem; line-height: 1.35; }
-  .personal-output h4 a { text-decoration: none; transition: color .18s ease; }
-  .personal-output h4 a:hover { color: var(--accent); }
-  .personal-output p { margin: 0; color: var(--muted); font-size: .82rem; }
-  .personal-output time { color: var(--muted); font-size: .68rem; white-space: nowrap; }
-  .personal-contact { margin: 0 0 96px; padding: clamp(34px, 6vw, 64px); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 18px; background: radial-gradient(ellipse 75% 80% at 10% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 64%), var(--card-bg); box-shadow: var(--card-shadow); scroll-margin-top: 96px; }
-  .personal-contact h2 { max-width: 760px; margin: 14px 0 16px; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.04; letter-spacing: -.055em; }
-  .personal-contact p { max-width: 650px; margin: 0; color: var(--muted); }
-  @supports (animation-timeline: view()) {
-    .personal-section, .personal-contact { animation: personal-section-in both; animation-timeline: view(); animation-range: entry 0px entry 160px; }
-    @keyframes personal-section-in { from { opacity: 0; transform: translate3d(0, 20px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  .avatar-frame:hover img { transform: scale(1.03); }
+  .rail-nav {
+    display: grid;
+    gap: 4px;
+    border-left: 1px solid var(--line);
+    padding-left: 14px;
   }
-  @media (max-width: 900px) {
-    .personal-hero { grid-template-columns: 190px minmax(0, 1fr); gap: 42px; }
-    .personal-avatar-wrap, .personal-avatar { width: 160px; }
-    .personal-avatar { height: 160px; }
-    .personal-section { grid-template-columns: 1fr; gap: 34px; }
-    .personal-academic-grid { grid-template-columns: 1fr; }
-    .personal-academic-card { min-height: 180px; }
-    .personal-academic-card h3 { margin-top: 40px; }
+  .rail-nav a {
+    padding: 5px 0;
+    font-size: var(--text-sm);
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 180ms var(--ease-out);
   }
-  @media (max-width: 650px) {
-    .personal-home { width: min(100% - 28px, 1120px); }
-    .personal-hero { grid-template-columns: minmax(0, 1fr); min-height: auto; padding: 40px 0 56px; gap: 32px; }
-    .personal-sidebar { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; }
-    .personal-avatar-wrap, .personal-avatar { width: 112px; }
-    .personal-avatar { height: 112px; border-radius: 20px; }
-    .personal-online { width: auto; font-size: .6rem; }
-    .personal-online i { flex: none; }
-    .personal-menu a { grid-template-columns: auto 1fr; gap: 6px; letter-spacing: .02em; }
-    .personal-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-top: 0; }
-    .personal-intro h1 { font-size: clamp(3.3rem, 16vw, 5rem); }
-    .personal-stats { grid-template-columns: repeat(2, 1fr); margin-top: 36px; }
-    .personal-stats div { padding-right: 10px; }
-    .personal-project-grid { grid-template-columns: 1fr; }
-    .personal-output { grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }
-    .personal-output time { grid-column: 2; }
-    .personal-experience { grid-template-columns: 1fr; gap: 9px; padding-left: 28px; }
-    .personal-experience-list::before { left: 7px; }
-    .personal-experience-marker { margin-left: -28px; }
+  .rail-nav a:hover,
+  .rail-nav a.is-current {
+    color: var(--accent);
+    font-weight: 600;
   }
-  @media (max-width: 400px) {
-    .personal-sidebar { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .personal-avatar-wrap { display: flex; align-items: center; gap: 20px; width: auto; }
-    .personal-avatar { width: 80px; height: 80px; }
-    .personal-online { margin: 0; font-size: .7rem; }
-    .personal-menu a { min-height: 38px; align-items: center; border-bottom: 1px solid var(--line); }
-    .personal-actions .button { padding-inline: 12px; font-size: .875rem; }
+
+  .profile-intro-block { display: grid; gap: 20px; max-width: 740px; }
+  .profile-role-line { margin: 0; font-size: var(--text-body); font-weight: 600; color: var(--text); }
+  .profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
+  .profile-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    padding-top: 20px;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-sm);
+    color: var(--muted);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .personal-section, .personal-contact { opacity: 1; transform: none; animation: none; }
-    .personal-avatar:hover, .personal-academic-card:hover { transform: none; }
+  .profile-summary-bar strong { color: var(--text); font-weight: 700; }
+
+  .profile-band {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 96px);
+    padding: clamp(56px, 6.5vw, 84px) 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 84px;
+  }
+  .profile-band-aside { display: grid; gap: 12px; align-content: start; }
+  .profile-list-top { border-top: 1px solid var(--line); }
+
+  .academic-ledger {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .academic-col {
+    padding: 24px 22px 26px;
+    border-right: 1px solid var(--line);
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    transition: background-color 200ms var(--ease-out);
+  }
+  .academic-col:last-child { border-right: 0; }
+  .academic-col:hover { background: var(--surface); }
+
+  .profile-outputs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px;
+  }
+  .profile-sub-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .profile-contact-body { display: grid; gap: 20px; }
+
+  @media (max-width: 960px) {
+    .profile-opening, .profile-band, .profile-outputs-grid { grid-template-columns: 1fr; }
+    .profile-rail { position: static; }
+    .rail-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      border-left: 0;
+      padding-left: 0;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+    .academic-ledger { grid-template-columns: 1fr; }
+    .academic-col { border-right: 0; border-bottom: 1px solid var(--line); }
+    .academic-col:last-child { border-bottom: 0; }
   }
 </style>

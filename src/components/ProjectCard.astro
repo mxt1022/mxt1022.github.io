@@ -7,43 +7,134 @@ interface Props {
   index?: number;
 }
 
-const { project, index = 0 } = Astro.props;
+const { project } = Astro.props;
+const isExperiment = project.data.status.includes('实验') || project.data.status.includes('归档');
+const updatedDate = project.data.updated ?? project.data.date;
+const primaryExternal = project.data.links.find((l) => l.href.startsWith('http'));
 ---
 
-<article class="project-card">
-  <div class="project-card__top">
-    <span>{String(index + 1).padStart(2, '0')}</span>
-    <small><i></i>{project.data.status}</small>
-  </div>
+<article class="project-row">
   <div>
-    <span class="eyebrow">{project.data.role}</span>
-    <h3><a href={withBase(`/projects/${project.id}/`)}>{project.data.title}</a></h3>
-    <p>{project.data.description}</p>
+    <div class="project-title-row">
+      <h2><a href={withBase(`/projects/${project.id}/`)}>{project.data.title}</a></h2>
+      <span class:list={['state-indicator', { 'is-warm': isExperiment }]}>
+        <i aria-hidden="true"></i>{project.data.status}
+      </span>
+    </div>
+    <p class="project-role-sub">{project.data.role}</p>
+    <p class="body-copy">{project.data.description}</p>
+    {project.data.highlights.length > 0 && (
+      <ul class="project-highlights">
+        {project.data.highlights.map((item) => <li>{item}</li>)}
+      </ul>
+    )}
   </div>
-  <ul aria-label={`${project.data.title} 技术栈`}>
-    {project.data.stack.slice(0, 4).map((item) => <li>{item}</li>)}
-  </ul>
-  <div class="project-card__footer">
-    <time datetime={(project.data.updated ?? project.data.date).toISOString()}>{formatDate(project.data.updated ?? project.data.date)}</time>
-    <a href={withBase(`/projects/${project.id}/`)}>查看案例 →</a>
-  </div>
+
+  <dl class="project-spec-col">
+    <div class="spec-pair">
+      <dt>核心技术</dt>
+      <dd>{project.data.stack.join(' · ')}</dd>
+    </div>
+    <div class="spec-pair">
+      <dt>最近更新</dt>
+      <dd><time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time></dd>
+    </div>
+    <div class="project-spec-action">
+      <a class="accent-link" href={withBase(`/projects/${project.id}/`)}>查看案例详情 →</a>
+      {primaryExternal && (
+        <a class="inline-link" href={primaryExternal.href} target="_blank" rel="noreferrer">{primaryExternal.label} ↗</a>
+      )}
+    </div>
+  </dl>
 </article>
 
 <style>
-  .project-card { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 330px; padding: 27px; border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(ellipse 80% 60% at 0% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%), var(--card-bg); box-shadow: var(--card-shadow); transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .22s ease, box-shadow .24s ease; }
-  .project-card:hover { border-color: color-mix(in srgb, var(--accent) 52%, var(--line)); box-shadow: var(--card-shadow-hover); transform: translateY(-3px); }
-  .project-card__top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font: .66rem 'DM Mono', monospace; }
-  .project-card__top small { display: flex; align-items: center; gap: 7px; font: inherit; letter-spacing: .05em; }
-  .project-card__top i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
-  .project-card > div:nth-child(2) { margin-top: 42px; }
-  .project-card h3 { margin: 8px 0 12px; font-size: 1.3rem; }
-  .project-card h3 a { text-decoration: none; transition: color .18s ease; }
-  .project-card h3 a:hover { color: var(--accent); }
-  .project-card p { margin: 0; color: var(--muted); font-size: .84rem; }
-  .project-card ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 22px 0; padding: 0; list-style: none; }
-  .project-card li { padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: .6rem 'DM Mono', monospace; }
-  .project-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
-  .project-card__footer time { color: var(--muted); font: .62rem 'DM Mono', monospace; }
-  .project-card__footer a { color: var(--accent); font: .7rem 'DM Mono', monospace; text-decoration: none; transition: opacity .18s ease; }
-  .project-card__footer a:hover { opacity: .82; }
+  .project-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(260px, 0.68fr);
+    gap: 24px 56px;
+    padding: clamp(32px, 4.5vw, 48px) 0;
+    border-bottom: 1px solid var(--line);
+    align-items: start;
+  }
+  .project-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .project-row h2 {
+    margin: 0;
+    font-size: var(--text-heading);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+  .project-row h2 a {
+    text-decoration: none;
+    transition: color 180ms var(--ease-out);
+  }
+  .project-row h2 a:hover { color: var(--accent); }
+  .project-role-sub {
+    margin: 6px 0 14px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .project-highlights {
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    display: grid;
+    gap: 8px;
+  }
+  .project-highlights li {
+    position: relative;
+    padding-left: 18px;
+  }
+  .project-highlights li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 8px;
+    height: 1.5px;
+    background: var(--accent);
+    opacity: 0.75;
+  }
+  .project-spec-col {
+    margin: 0;
+    display: grid;
+    padding-left: 28px;
+    border-left: 1px solid var(--line);
+  }
+  .spec-pair {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .spec-pair:first-child { padding-top: 2px; }
+  .spec-pair dt { font-size: var(--text-sm); color: var(--muted); }
+  .spec-pair dd { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text); }
+  .project-spec-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    padding-top: 16px;
+  }
+
+  @media (max-width: 960px) {
+    .project-row { grid-template-columns: 1fr; }
+    .project-spec-col {
+      border-left: 0;
+      padding-left: 0;
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+    }
+  }
 </style>

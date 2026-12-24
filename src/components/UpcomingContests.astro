@@ -12,32 +12,34 @@ const upcoming = contests
   .slice(0, 8);
 ---
 
-<section class="section">
+<section class="band" aria-label="近期关注赛事">
   <div class="shell">
-    <div class="section-heading">
-      <div><span class="eyebrow">04 / UPCOMING</span><h2>近期 Codeforces</h2></div>
-      <p>数据由 GitHub Actions 定时更新，时间会按你的本地时区显示。</p>
+    <div class="band-head">
+      <h2>近期关注赛事</h2>
+      <p>由自动化脚本每日同步的近期 Codeforces 赛程，按北京时间展示。</p>
     </div>
-    <div class="contest-board">
+    <div class="editorial-list upcoming-list">
       {upcoming.length === 0 && (
         <p class="empty-state">暂时没有已公布的近期比赛，稍后再来看看。</p>
       )}
-      {upcoming.map((contest) => {
+      {upcoming.map((contest, index) => {
         const start = new Date(contest.start_time);
+        const dateStr = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
+        const timeStr = start.toLocaleTimeString('zh-CN', {
+          timeZone: 'Asia/Shanghai',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        });
         return (
-          <article class="contest-row">
-            <div>
-              <h3><a href={contest.url} target="_blank" rel="noreferrer">{contest.name} ↗</a></h3>
-              <p>{contest.platform} · {contest.duration}</p>
+          <article class="editorial-entry">
+            <div class="entry-meta-row">
+              <span class:list={{ 'entry-meta-accent': index === 0 }}>{contest.platform} · {contest.duration}</span>
+              <time datetime={start.toISOString()}>{dateStr} {timeStr}</time>
             </div>
-            <time class="contest-time" datetime={start.toISOString()}>
-              {start.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}<br />
-              {start.toLocaleTimeString('zh-CN', {
-                timeZone: 'Asia/Shanghai',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </time>
+            <h3 class="entry-link-title">
+              <a href={contest.url} target="_blank" rel="noreferrer">{contest.name} ↗</a>
+            </h3>
           </article>
         );
       })}
@@ -46,15 +48,5 @@ const upcoming = contests
 </section>
 
 <style>
-  .contest-board { min-height: 140px; }
-  .contest-row { display: grid; grid-template-columns: 1fr auto; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); }
-  .contest-row h3 { margin: 0 0 6px; }
-  .contest-row h3 a { text-decoration: none; }
-  .contest-row p { margin: 0; color: var(--muted); font-size: .9rem; }
-  .contest-time { color: var(--accent); font: .8rem/1.7 'DM Mono', monospace; text-align: right; }
-
-  @media (max-width: 560px) {
-    .contest-row { grid-template-columns: 1fr; }
-    .contest-time { text-align: left; }
-  }
+  .upcoming-list { border-top: 1px solid var(--line); }
 </style>

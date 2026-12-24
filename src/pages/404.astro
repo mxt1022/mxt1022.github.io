@@ -4,12 +4,14 @@ import { withBase } from '../utils/site';
 ---
 
 <Layout title="页面未找到">
-  <section class="hero">
-    <div class="narrow">
-      <span class="eyebrow">ERROR / 404</span>
-      <h1>这条路径<br /><span>还没有记录。</span></h1>
-      <p class="hero-intro">可能是链接已经移动，也可能是这篇笔记还在草稿里。</p>
-      <div class="hero-actions"><a class="button primary" href={withBase('/')}>返回首页</a><a class="button" href={withBase('/notes/')}>浏览学习记录</a></div>
+  <section class="page-header-band">
+    <div class="narrow" style="display:grid; gap:20px; padding-block: clamp(48px, 9vw, 96px);">
+      <h1 class="display-title">这条路径还没有记录。</h1>
+      <p class="body-copy">可能是链接已经移动，也可能是这篇笔记还在整理中。</p>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:22px; margin-top:8px;">
+        <a class="button primary" href={withBase('/')}>返回首页 →</a>
+        <a class="inline-link" href={withBase('/notes/')}>浏览学习记录 →</a>
+      </div>
     </div>
   </section>
 </Layout>

@@ -69,23 +69,29 @@ const noteBreadcrumbs = createBreadcrumbSchema([
   <header class="article-header">
     <div class="narrow">
       <a class="back-link" href={withBase('/notes/')}>← 返回学习记录</a>
-      <span class="eyebrow">{note.data.category} / {note.data.series}</span>
-      {activeStatus && <span class="content-status article-status">{activeStatus}</span>}
       <h1>{note.data.title}</h1>
       <p>{note.data.description}</p>
       <div class="article-meta">
+        <span>{note.data.category}</span>
+        <a href={withBase(`/notes/?series=${encodeURIComponent(note.data.series)}`)}>{note.data.series}</a>
         <time datetime={note.data.date.toISOString()}>{formatDate(note.data.date)}</time>
         {note.data.updated && <span>更新于 {formatDate(note.data.updated)}</span>}
         <span>约 {readingMinutes} 分钟阅读</span>
-        <a href={withBase(`/notes/?series=${encodeURIComponent(note.data.series)}`)}>系列：{note.data.series}</a>
+        {activeStatus && (
+          <span class:list={['state-indicator', { 'is-warm': activeStatus === '持续记录' || activeStatus === '进行中', 'is-muted': activeStatus === '编写中' }]}>
+            <i aria-hidden="true"></i>{activeStatus}
+          </span>
+        )}
       </div>
       <div class="article-tags" aria-label="文章标签">
         {note.data.tags.map((tag: string) => <a class="tag" href={withBase(`/notes/?tag=${encodeURIComponent(tag)}`)}>#{tag}</a>)}
       </div>
       {note.data.relatedExperience && (
         <aside class="content-boundary" aria-label="关联竞赛记录">
-          <div><span class="eyebrow">METHOD NOTE</span><strong>本页只整理可复用的方法与知识。</strong></div>
-          <a href={withBase(`/contests/${note.data.relatedExperience}/`)}>查看对应的提交、分数与竞赛复盘 →</a>
+          <div>
+            <strong>本页只整理可复用的方法与知识。</strong>
+          </div>
+          <a class="accent-link" href={withBase(`/contests/${note.data.relatedExperience}/`)}>查看对应的提交、分数与竞赛复盘 →</a>
         </aside>
       )}
     </div>
@@ -110,7 +116,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
         </svg>
         <details class="article-toc-disclosure" open>
         <summary class="article-toc-summary">
-          <span class="eyebrow">文章目录</span>
+          <span class="article-toc-title">目录</span>
           <span class="article-toc-current">
             <span data-toc-current></span>
             <svg viewBox="0 0 40 6" aria-hidden="true"><use href="#toc-pencil-stroke" /></svg>
@@ -133,13 +139,13 @@ const noteBreadcrumbs = createBreadcrumbSchema([
   </div>
 
   {related.length > 0 && (
-    <section class="section related-notes">
+    <section class="band related-notes">
       <div class="shell">
-        <div class="section-heading">
-          <div><span class="eyebrow">KEEP READING</span><h2>相关学习记录</h2></div>
+        <div class="band-head">
+          <h2>相关学习记录</h2>
           <p>根据系列、分类与共同标签自动推荐。</p>
         </div>
-        <div class="post-grid">
+        <div class="editorial-list" style="border-top: 1px solid var(--line);">
           {related.map((entry) => (
             <PostCard
               title={entry.data.title}
@@ -172,7 +178,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
       const summary = disclosure?.querySelector<HTMLElement>('summary');
       const currentLabel = summary?.querySelector<HTMLElement>('[data-toc-current]');
       const header = document.querySelector<HTMLElement>('.site-header');
-      const desktopQuery = window.matchMedia('(min-width: 821px)');
+      const desktopQuery = window.matchMedia('(min-width: 961px)');
       const entries = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('[data-heading]') ?? []).flatMap((link) => {
         const heading = document.getElementById(link.dataset.heading ?? '');
         const label = link.querySelector('span');

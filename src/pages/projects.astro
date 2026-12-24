@@ -10,40 +10,27 @@ const activeCount = projects.filter((project) => project.data.status === '持续
 ---
 
 <Layout title="项目案例" description="mxt1022 的项目实践：目标、技术选型、实现过程、关键决策与后续迭代。">
-  <header class="page-hero shell">
-    <span class="eyebrow">PROJECT CASES / BUILD & REVIEW</span>
-    <h1>项目案例</h1>
-    <p>不只展示技术栈，也记录项目为什么开始、如何实现、遇到了什么问题，以及下一步准备怎样改进。</p>
-  </header>
-
-  <section class="section project-index" aria-labelledby="projects-title">
-    <h2 id="projects-title" class="visually-hidden">项目列表</h2>
-    <div class="shell">
-      <dl class="project-overview" aria-label="项目统计">
-        <div><dt>{projects.length}</dt><dd>项目案例</dd></div>
-        <div><dt>{activeCount}</dt><dd>持续推进</dd></div>
-        <div><dt>{stackCount}</dt><dd>涉及技术</dd></div>
-      </dl>
-      <div class="project-grid">
-        {projects.map((project, index) => <ProjectCard project={project} index={index} />)}
+  <div class="shell">
+    <header class="page-header-band">
+      <div class="page-header-grid">
+        <div class="page-header-lead">
+          <h1 class="page-title">项目案例</h1>
+          <p class="body-copy">不只展示技术栈，也记录项目为什么开始、如何实现、遇到了什么问题，以及下一步准备怎样改进。</p>
+        </div>
+        <span class="meta-text">{projects.length} 个案例 · {activeCount} 项持续推进 · {stackCount} 项技术</span>
       </div>
-    </div>
-  </section>
+    </header>
+
+    <section class="projects-list" aria-labelledby="projects-title">
+      <h2 id="projects-title" class="visually-hidden">项目列表</h2>
+      {projects.map((project, index) => <ProjectCard project={project} index={index} />)}
+    </section>
+  </div>
 
   <style>
-    .project-index { padding-top: 28px; }
-    .project-overview { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
-    .project-overview div { padding: 22px; border-right: 1px solid var(--line); }
-    .project-overview div:last-child { border-right: 0; }
-    .project-overview dt { color: var(--text); font: 500 1.8rem 'DM Mono', monospace; }
-    .project-overview dd { margin: 4px 0 0; color: var(--muted); font-size: .74rem; }
-    .project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-
-    @media (max-width: 560px) {
-      .project-grid { grid-template-columns: 1fr; }
-      .project-overview { grid-template-columns: 1fr; }
-      .project-overview div { border-right: 0; border-bottom: 1px solid var(--line); }
-      .project-overview div:last-child { border-bottom: 0; }
+    .projects-list {
+      border-top: 1px solid var(--line-strong);
+      padding-bottom: 72px;
     }
   </style>
 </Layout>

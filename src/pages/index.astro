@@ -8,140 +8,292 @@ import { contentDate, getReadingMinutes, latestFirst } from '../utils/content-st
 
 const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(latestFirst);
 const experiences = (await getCollection('experiences', ({ data }) => !data.draft)).sort(latestFirst);
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(latestFirst);
 const standaloneNotes = notes.filter((note) => !note.data.relatedExperience);
-const recentNotes = standaloneNotes.slice(0, 2);
-const recentExperiences = experiences.slice(0, 2);
-const latestNote = recentNotes[0] && contentDate(recentNotes[0]);
-const latestReview = recentExperiences[0] && contentDate(recentExperiences[0]);
-const noteCount = notes.length;
-const tagCount = new Set(notes.flatMap((note) => note.data.tags)).size;
+const recentNotes = standaloneNotes.slice(0, 3);
+const recentExperiences = experiences.slice(0, 3);
+const latestNote = notes[0];
+const latestTrackedContest = experiences.find((entry) => entry.data.progress && !entry.data.progress.demo) ?? experiences[0];
+
+const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) => {
+  if (!entry) return '竞赛复盘持续更新中';
+  const progress = entry.data.progress;
+  if (progress && progress.submissions.length >= 2) {
+    const sorted = [...progress.submissions].sort((a, b) => a.time.valueOf() - b.time.valueOf());
+    const first = sorted[0].score;
+    const best = progress.goal === 'lower'
+      ? Math.min(...sorted.map((s) => s.score))
+      : Math.max(...sorted.map((s) => s.score));
+    const decimals = Math.min(2, progress.precision);
+    return `${progress.metric} ${first.toFixed(decimals)} → ${best.toFixed(decimals)}${progress.scoreSuffix}`;
+  }
+  return entry.data.title;
+};
 ---
 
 <Layout>
-  <section class="hero">
-    <div class="shell hero-grid">
-      <div>
-        <p class="hero-kicker"><span class="status-dot"></span> Learning in public · 2026</p>
-        <h1>把学习过程<br /><span>编译成记录。</span></h1>
-        <p class="hero-intro">记录计算机科学、算法与人工智能的学习过程，分享比赛思路、实验结果与赛后复盘。</p>
-        <div class="hero-actions">
-          <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <span aria-hidden="true">→</span></a>
-          <a class="button" href={withBase('/contests/')}>查看竞赛经历</a>
-        </div>
-        <HeroSignature />
-      </div>
-      <aside class="hero-panel" aria-label="博客概览">
-        <div class="panel-top"><i></i><i></i><i></i></div>
-        <div class="terminal">
-          <div class="terminal-profile">
-            <div><span class="prompt">$</span> whoami</div>
-            <div><strong>mxt / CS learner</strong></div><br />
-            <div><span class="prompt">$</span> ls ./focus</div>
-            <div><strong>algorithms&nbsp; ai&nbsp; systems</strong></div><br />
+  <section class="home-masthead">
+    <div class="shell">
+      <div class="masthead-top">
+        <div class="masthead-lead-col">
+          <h1 class="display-title">
+            把学习过程<span class="masthead-title-accent">编译成记录。</span>
+          </h1>
+          <div class="masthead-lead-foot">
+            <p class="body-copy">记录计算机科学、算法与人工智能的学习过程，沉淀比赛思路、实验结果与赛后复盘。</p>
+            <div class="masthead-actions">
+              <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <span aria-hidden="true">→</span></a>
+              <a class="inline-link" href={withBase('/contests/')}>查看竞赛经历 →</a>
+            </div>
           </div>
-          <div><span class="prompt">$</span> blog --stats</div>
-          <div><strong>{String(noteCount).padStart(2, '0')}</strong> notes · <strong>{String(experiences.length).padStart(2, '0')}</strong> reviews · <strong>{String(tagCount).padStart(2, '0')}</strong> tags</div>
         </div>
-      </aside>
+
+        <aside class="studio-folio" aria-label="站点近况与签名">
+          <div class="folio-rows">
+            <div class="folio-row">
+              <span class="folio-row-label">当前主线</span>
+              <span class="folio-row-val">算法 · 机器学习 · Agent</span>
+            </div>
+            {latestNote && (
+              <a class="folio-row" href={withBase(`/notes/${latestNote.id}/`)}>
+                <span class="folio-row-label">最新写入</span>
+                <span class="folio-row-val">{formatDate(contentDate(latestNote))} · {latestNote.data.title}</span>
+              </a>
+            )}
+            {latestTrackedContest && (
+              <a class="folio-row" href={withBase(`/contests/${latestTrackedContest.id}/`)}>
+                <span class="folio-row-label">最近竞赛</span>
+                <span class="folio-row-val folio-row-accent">{getContestSummaryLine(latestTrackedContest)}</span>
+              </a>
+            )}
+            <div class="folio-row">
+              <span class="folio-row-label">内容统计</span>
+              <span class="folio-row-val">{notes.length} 篇记录 · {experiences.length} 篇复盘 · {projects.length} 个项目</span>
+            </div>
+          </div>
+          <HeroSignature />
+        </aside>
+      </div>
     </div>
   </section>
 
-  <section class="section">
-    <div class="shell">
-      <div class="section-heading">
-        <div><span class="eyebrow">01 / RECENT OUTPUT</span><h2>最近写下的内容</h2></div>
-        <p>学习记录沉淀知识与方法，竞赛复盘保留提交、分数和策略；关联内容不在聚合区重复展示。</p>
-      </div>
-      <div class="recent-output-groups">
-        <section class="recent-output-group" aria-labelledby="recent-notes-title">
-          <div class="recent-output-heading">
-            <span class="eyebrow">KNOWLEDGE NOTES</span>
-            <h3 id="recent-notes-title">学习记录</h3>
-            <a href={withBase('/notes/')}>查看全部 →</a>
-            {latestNote && <p class="update-date">最近更新 <time datetime={latestNote.toISOString()}>{formatDate(latestNote)}</time></p>}
-          </div>
-          <div class="post-grid">
-            {recentNotes.map((note, index) => (
-              <PostCard
-                title={note.data.title}
-                description={note.data.description}
-                date={note.data.updated ?? note.data.date}
-                tags={note.data.tags}
-                label={`${note.data.category} · 学习笔记`}
-                href={`/notes/${note.id}/`}
-                featured={index === 0}
-                headingLevel={4}
-                readingMinutes={getReadingMinutes(note.body)}
-              />
-            ))}
-          </div>
-        </section>
-        <section class="recent-output-group" aria-labelledby="recent-contests-title">
-          <div class="recent-output-heading">
-            <span class="eyebrow">COMPETITION REVIEWS</span>
-            <h3 id="recent-contests-title">竞赛复盘</h3>
-            <a href={withBase('/contests/')}>查看全部 →</a>
-            {latestReview && <p class="update-date">最近更新 <time datetime={latestReview.toISOString()}>{formatDate(latestReview)}</time></p>}
-          </div>
-          <div class="post-grid">
-            {recentExperiences.map((entry, index) => (
+  <section class="front-dispatch" aria-label="最近写下的内容">
+    <div class="shell dispatch-grid">
+      <section aria-labelledby="recent-notes-title">
+        <div class="dispatch-col-head">
+          <h2 id="recent-notes-title" class="section-title">学习记录</h2>
+          <a class="accent-link" href={withBase('/notes/')}>全部 {notes.length} 篇 →</a>
+        </div>
+        <div class="editorial-list">
+          {recentNotes.map((note, index) => (
+            <PostCard
+              title={note.data.title}
+              description={note.data.description}
+              date={contentDate(note)}
+              tags={note.data.tags}
+              label={note.data.category}
+              href={`/notes/${note.id}/`}
+              featured={index === 0}
+              headingLevel={3}
+              readingMinutes={getReadingMinutes(note.body)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="recent-contests-title">
+        <div class="dispatch-col-head">
+          <h2 id="recent-contests-title" class="section-title">竞赛复盘</h2>
+          <a class="accent-link" href={withBase('/contests/')}>全部 {experiences.length} 篇 →</a>
+        </div>
+        <div class="editorial-list">
+          {recentExperiences.map((entry, index) => {
+            const p = entry.data.progress;
+            let metricTag: string = entry.data.type;
+            if (p && p.submissions.length >= 2) {
+              const sorted = [...p.submissions].sort((a, b) => a.time.valueOf() - b.time.valueOf());
+              const first = sorted[0].score;
+              const best = p.goal === 'lower'
+                ? Math.min(...sorted.map((s) => s.score))
+                : Math.max(...sorted.map((s) => s.score));
+              const dec = Math.min(2, p.precision);
+              metricTag = `${entry.data.type} · ${p.metric} ${first.toFixed(dec)} → ${best.toFixed(dec)}${p.scoreSuffix}`;
+            }
+            return (
               <PostCard
                 title={entry.data.title}
                 description={entry.data.description}
-                date={entry.data.updated ?? entry.data.date}
+                date={contentDate(entry)}
                 tags={entry.data.tags}
-                label={`${entry.data.type} · 结果记录`}
+                label={metricTag}
                 href={`/contests/${entry.id}/`}
                 featured={index === 0}
-                status={entry.data.status}
-                headingLevel={4}
+                status={p ? undefined : entry.data.status}
+                headingLevel={3}
               />
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="shell">
-      <div class="section-heading">
-        <div><span class="eyebrow">02 / LEARNING TRACKS</span><h2>正在推进的方向</h2></div>
-        <p>按长期主题组织，而不是让知识散落在时间线里。</p>
-      </div>
-      <div class="tracks">
-        <article class="track"><span class="track-index">[ 01 ]</span><h3>算法与数据结构</h3><p>题型、模板、复杂度与解题复盘。</p></article>
-        <article class="track"><span class="track-index">[ 02 ]</span><h3>机器学习</h3><p>从特征工程到模型评估的实践记录。</p></article>
-        <article class="track"><span class="track-index">[ 03 ]</span><h3>深度学习</h3><p>CNN、Transformer 与工程训练流程。</p></article>
-        <article class="track"><span class="track-index">[ 04 ]</span><h3>计算机基础</h3><p>课程、系统、网络与编程语言。</p></article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="shell">
-      <div class="cta">
-        <h2>日拱一卒。<br />让每次输入都有输出。</h2>
-        <div class="cta-actions">
-          <a class="button" href={withBase('/projects/')}>浏览项目案例 →</a>
-          <a class="button" href="https://github.com/mxt1022/algorithmcode" target="_blank" rel="noreferrer">算法代码库 ↗</a>
+            );
+          })}
         </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="band" aria-label="正在推进的方向">
+    <div class="shell">
+      <div class="band-head">
+        <h2>正在推进的方向</h2>
+        <p>按长期主线组织知识，让每一次推导、实验和复盘都能在后续实践中互相连接。</p>
+      </div>
+      <div class="tracks-ledger">
+        <article class="track-cell">
+          <h3 class="item-title">算法与数据结构</h3>
+          <p>题型归纳、复杂度分析、解题模板与 Codeforces 赛后补题复盘。</p>
+          <span class="track-focus">C++ · STL · 算法训练</span>
+        </article>
+        <article class="track-cell">
+          <h3 class="item-title">机器学习</h3>
+          <p>从任务定义、交叉验证与特征工程到竞赛模型评估的完整工作流。</p>
+          <span class="track-focus">Python · scikit-learn · 表格竞赛</span>
+        </article>
+        <article class="track-cell">
+          <h3 class="item-title">深度学习</h3>
+          <p>神经网络结构、训练流程、多模态语音与具身大模型训练实践。</p>
+          <span class="track-focus">PyTorch · TensorFlow · 视觉与语音</span>
+        </article>
+        <article class="track-cell">
+          <h3 class="item-title">计算机基础</h3>
+          <p>通过 CS61A、系统编程与 Agent 开发框架笔记夯实工程底层能力。</p>
+          <span class="track-focus">CS61A · Linux · Agent</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing-statement" aria-label="项目与代码库入口">
+    <div class="shell closing-grid">
+      <h2 class="page-title">日拱一卒，让每次输入都有输出。</h2>
+      <div class="closing-actions">
+        <a class="button primary" href={withBase('/projects/')}>浏览项目案例 <span aria-hidden="true">→</span></a>
+        <a class="inline-link" href="https://github.com/mxt1022/algorithmcode" target="_blank" rel="noreferrer">算法代码库 ↗</a>
       </div>
     </div>
   </section>
 </Layout>
 
 <style>
-  .recent-output-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
-  .recent-output-group { min-width: 0; }
-  .recent-output-heading { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: end; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-  .recent-output-heading .eyebrow, .recent-output-heading .update-date { grid-column: 1 / -1; }
-  .recent-output-heading h3 { margin: 0; font-size: 1.25rem; }
-  .recent-output-heading a { color: var(--muted); font-size: .76rem; text-decoration: none; transition: color .18s ease; }
-  .recent-output-heading a:hover { color: var(--accent); }
-  .recent-output-group .post-grid { grid-template-columns: 1fr; }
+  .home-masthead { padding: clamp(32px, 5vw, 56px) 0 clamp(32px, 4vw, 48px); }
+  .masthead-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+    gap: clamp(28px, 5vw, 64px);
+    align-items: stretch;
+  }
+  .masthead-lead-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .masthead-title-accent { color: var(--muted); font-weight: 700; }
+  .masthead-lead-foot {
+    display: grid;
+    gap: 20px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .masthead-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px;
+  }
 
-  @media (max-width: 820px) {
-    .recent-output-groups { grid-template-columns: 1fr; gap: 42px; }
+  .studio-folio {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 24px 26px 20px;
+    border: 1px solid var(--line);
+    border-top-color: var(--rim-top);
+    border-radius: 16px;
+    background:
+      radial-gradient(ellipse 80% 70% at 96% 0%, rgb(var(--key-light) / 0.08), transparent 68%),
+      var(--surface);
+    box-shadow: inset 0 1px 0 var(--rim-top), var(--shadow-elevated);
+  }
+  .studio-folio::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(280px circle at var(--mx, 80%) var(--my, 20%), rgb(var(--key-light) / 0.07), transparent 68%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 240ms var(--ease-out);
+  }
+  .studio-folio:hover::after { opacity: 1; }
+  :global(:root[data-theme='light']) .studio-folio {
+    background:
+      radial-gradient(ellipse 84% 72% at 94% -4%, rgb(255 244 206 / 0.72), transparent 62%),
+      radial-gradient(ellipse 68% 66% at 10% 100%, rgb(116 164 38 / 0.1), transparent 64%),
+      linear-gradient(158deg, #ffffff 0%, #f8f9f4 64%, #eff2e9 100%);
+    border-color: #ffffff rgb(18 28 20 / 0.14) rgb(18 28 20 / 0.18) rgb(255 255 255 / 0.85);
+    box-shadow:
+      inset 0 1.5px 0 #ffffff,
+      inset 0 -1px 0 rgb(18 28 20 / 0.05),
+      0 2px 6px -1px rgb(18 28 20 / 0.09),
+      0 24px 52px -18px rgb(24 38 24 / 0.22);
+  }
+  :global(:root[data-theme='light']) .studio-folio::after {
+    background: radial-gradient(300px circle at var(--mx, 80%) var(--my, 20%), rgb(96 146 28 / 0.12), rgb(255 242 204 / 0.22) 45%, transparent 72%);
+  }
+
+  .folio-rows { display: grid; }
+  .folio-row {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+  .folio-row:first-child { padding-top: 0; }
+  .folio-row-label { color: var(--muted); }
+  .folio-row-val {
+    color: var(--text);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 180ms var(--ease-out);
+  }
+  a.folio-row:hover .folio-row-val { color: var(--accent); }
+  .folio-row-accent { color: var(--accent); }
+
+  .front-dispatch {
+    padding: clamp(32px, 4vw, 48px) 0 clamp(60px, 7vw, 88px);
+    border-top: 1px solid var(--line-strong);
+  }
+  .dispatch-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(36px, 5vw, 72px);
+  }
+  .dispatch-col-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  @media (max-width: 960px) {
+    .masthead-top, .dispatch-grid { grid-template-columns: 1fr; }
   }
 </style>
