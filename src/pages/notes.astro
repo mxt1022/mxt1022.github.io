@@ -1,49 +1,56 @@
 ---
+import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
 import { createHash } from 'node:crypto';
 import Layout from '../layouts/Layout.astro';
-import Icon from '../components/Icon.astro';
-import PostCard from '../components/PostCard.astro';
 import { formatDate, withBase } from '../utils/site';
 import { contentDate, getReadingMinutes, latestFirst } from '../utils/content-status';
 
 const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(latestFirst);
 const latestNote = notes[0] && contentDate(notes[0]);
-const categories = ['全部', ...new Set(notes.map((note) => note.data.category))];
+const categoryCounts = new Map<string, number>();
+for (const note of notes) {
+  categoryCounts.set(note.data.category, (categoryCounts.get(note.data.category) ?? 0) + 1);
+}
+const categories = ['全部', ...categoryCounts.keys()];
 const series = ['全部系列', ...new Set(notes.map((note) => note.data.series))];
-const tags = ['全部标签', ...new Set(notes.flatMap((note) => note.data.tags))].sort((a, b) => a === '全部标签' ? -1 : b === '全部标签' ? 1 : a.localeCompare(b, 'zh-CN'));
+const tags = ['全部标签', ...new Set(notes.flatMap((note) => note.data.tags))].sort((a, b) =>
+  a === '全部标签' ? -1 : b === '全部标签' ? 1 : a.localeCompare(b, 'zh-CN'),
+);
 const searchIndexVersion = createHash('sha256')
   .update(notes.map((note) => `${note.id}:${(note.data.updated ?? note.data.date).toISOString()}:${note.body}`).join('|'))
   .digest('hex')
   .slice(0, 12);
 const searchIndexUrl = `${withBase('/search-index.json')}?v=${searchIndexVersion}`;
 
-const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperience: boolean) => {
-  if (noteSeries && noteSeries !== '独立笔记') {
-    if (noteSeries.toLocaleLowerCase('zh-CN').includes(category.toLocaleLowerCase('zh-CN'))) {
-      return noteSeries;
-    }
-    return `${category} · ${noteSeries}`;
-  }
-  return hasRelatedExperience ? `${category} · 方法笔记` : category;
+const noteStatusText = (status?: string) => status || '已完成';
+const noteStatusClass = (status?: string) => {
+  const s = noteStatusText(status);
+  if (s === '持续记录' || s === '进行中') return 'is-warm';
+  if (s === '编写中') return 'is-muted';
+  return '';
 };
 ---
 
 <Layout title="学习记录" description="可搜索、按系列与标签组织的算法、人工智能和计算机基础学习笔记。">
-  <header class="page-hero notes-hero shell">
-    <span class="eyebrow">KNOWLEDGE BASE / {notes.length} ENTRIES</span>
-    <h1>学习记录</h1>
-    <p>按主题查找概念、代码和可复用的方法。比赛策略与提交分数收录在「竞赛经历」。</p>
-    {latestNote && <p class="update-date">最近更新 <time datetime={latestNote.toISOString()}>{formatDate(latestNote)}</time></p>}
-  </header>
+  <div class="shell">
+    <header class="page-header-band">
+      <div class="page-header-grid">
+        <div class="page-header-lead">
+          <h1 class="page-title">学习记录</h1>
+          <p class="body-copy">按主题查找概念、代码与可复用的方法。比赛策略与提交分数收录在「竞赛经历」。</p>
+        </div>
+        {latestNote && (
+          <span class="meta-text">最近更新 <time datetime={latestNote.toISOString()}>{formatDate(latestNote)}</time></span>
+        )}
+      </div>
+    </header>
 
-  <section class="section notes-library" aria-labelledby="notes-title">
-    <h2 id="notes-title" class="visually-hidden">笔记列表</h2>
-    <div class="shell">
+    <section class="notes-workbench" aria-label="笔记筛选工具栏">
       <div class="knowledge-toolbar">
         <div class="toolbar-primary">
           <label class="knowledge-search" for="notes-search">
-            <span class="toolbar-label">SEARCH NOTES</span>
+            <span class="toolbar-label">搜索笔记</span>
             <div class="search-field">
               <span class="search-icon" aria-hidden="true"><Icon name="search" size={15} /></span>
               <input
@@ -57,6 +64,7 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
                 aria-describedby="notes-search-status-text"
               />
               <button id="notes-search-clear" class="search-clear" type="button" aria-label="清空搜索关键词" hidden><Icon name="close" size={14} /></button>
+              <kbd class="search-kbd" aria-hidden="true">/</kbd>
             </div>
           </label>
           <button
@@ -74,13 +82,13 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
 
         <div id="notes-more-filters" class="toolbar-secondary">
           <label for="notes-series">
-            <span class="toolbar-label">SERIES</span>
+            <span class="toolbar-label">系列</span>
             <select id="notes-series">
               {series.map((item) => <option value={item}>{item}</option>)}
             </select>
           </label>
           <label for="notes-tag">
-            <span class="toolbar-label">TAG</span>
+            <span class="toolbar-label">标签</span>
             <select id="notes-tag">
               {tags.map((tag) => <option value={tag}>{tag}</option>)}
             </select>
@@ -92,10 +100,12 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
       <div class="notes-filter-row">
         <div class="filters" role="group" aria-label="按分类筛选">
           {categories.map((category, index) => (
-            <button class:list={['filter', { active: index === 0 }]} type="button" aria-pressed={index === 0 ? 'true' : 'false'} data-note-category={category}>{category}</button>
+            <button class:list={['filter', { active: index === 0 }]} type="button" aria-pressed={index === 0 ? 'true' : 'false'} data-note-category={category}>
+              {category} <span class="tab-n">{category === '全部' ? notes.length : categoryCounts.get(category)}</span>
+            </button>
           ))}
         </div>
-        <p id="notes-result-count" class="mono" aria-live="polite">显示 {notes.length} 篇</p>
+        <p id="notes-result-count" class="mono" aria-live="polite">{notes.length} / {notes.length} 篇</p>
       </div>
 
       <div id="notes-active-filters" class="active-filters" hidden aria-label="当前已选筛选条件">
@@ -117,54 +127,63 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
           <button id="notes-status-reset" class="search-status__btn is-subtle" type="button" hidden>重置筛选</button>
         </div>
       </div>
+    </section>
 
-      <div class="post-grid" id="notes-grid" data-search-source={searchIndexUrl}>
-        {notes.map((note) => {
-          const searchMetadata = [
-            note.data.title,
-            note.data.description,
-            note.data.category,
-            note.data.series,
-            note.data.status,
-            note.data.relatedExperience ? '方法笔记' : '学习记录',
-            ...note.data.tags,
-          ].join(' ').toLocaleLowerCase('zh-CN');
-          return (
-            <div
-              class="note-result"
-              data-note-card
-              data-note-id={note.id}
-              data-category={note.data.category}
-              data-series={note.data.series}
-              data-tags={note.data.tags.join('|')}
-              data-search-meta={searchMetadata}
-            >
+    <section class="notes-ledger" id="notes-grid" data-search-source={searchIndexUrl} data-total={notes.length} aria-label="学习记录列表">
+      {notes.map((note) => {
+        const date = contentDate(note);
+        const mins = getReadingMinutes(note.body);
+        const statusLabel = noteStatusText(note.data.status);
+        const searchMetadata = [
+          note.data.title,
+          note.data.description,
+          note.data.category,
+          note.data.series,
+          note.data.status ?? '',
+          note.data.relatedExperience ? '方法笔记' : '学习记录',
+          ...note.data.tags,
+        ].join(' ').toLocaleLowerCase('zh-CN');
+
+        return (
+          <article
+            class="note-row"
+            data-note-card
+            data-note-id={note.id}
+            data-category={note.data.category}
+            data-series={note.data.series}
+            data-tags={note.data.tags.join('|')}
+            data-search-meta={searchMetadata}
+          >
+            <div class="note-series-col">
+              <span class="meta-text">{note.data.series}</span>
               {note.data.relatedExperience && (
-                <div class="note-result-head mono">
-                  <a href={withBase(`/contests/${note.data.relatedExperience}/`)}>对应竞赛复盘 <Icon name="arrow-right" /></a>
-                </div>
+                <a class="accent-link" href={withBase(`/contests/${note.data.relatedExperience}/`)}>对应复盘 <Icon name="arrow-right" /></a>
               )}
-              <PostCard
-                title={note.data.title}
-                description={note.data.description}
-                date={note.data.updated ?? note.data.date}
-                tags={note.data.tags}
-                label={formatNoteLabel(note.data.category, note.data.series, Boolean(note.data.relatedExperience))}
-                href={`/notes/${note.id}/`}
-                featured={note.data.featured}
-                status={note.data.status}
-                readingMinutes={getReadingMinutes(note.body)}
-              />
             </div>
-          );
-        })}
-        <div id="notes-empty" class="empty-state" hidden>
-          <p id="notes-empty-text">没有找到匹配的笔记，可以减少筛选条件后重试。</p>
-          <button id="notes-empty-reset" class="empty-reset" type="button">重置全部筛选</button>
-        </div>
+            <div>
+              <div class="note-row-title-line">
+                <h2 class="note-row-title">
+                  <a href={withBase(`/notes/${note.id}/`)}>{note.data.title}</a>
+                </h2>
+                <span class:list={['state-indicator', noteStatusClass(note.data.status)]}>
+                  <i aria-hidden="true"></i>{statusLabel}
+                </span>
+              </div>
+              <p class="note-row-desc">{note.data.description}</p>
+            </div>
+            <div class="note-row-right">
+              <time class="meta-text" datetime={date.toISOString()}>{formatDate(date)}</time>
+              <span class="meta-text">{note.data.category} · 约 {mins} 分钟</span>
+            </div>
+          </article>
+        );
+      })}
+      <div id="notes-empty" class="empty-state" hidden>
+        <p id="notes-empty-text">没有找到匹配的笔记，可以减少筛选条件后重试。</p>
+        <button id="notes-empty-reset" class="empty-reset" type="button">重置全部筛选</button>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <script>
     type SearchIndexItem = {
@@ -387,7 +406,7 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
               ? `显示 ${visibleCount} 篇（仅标题与标签）`
               : '仅搜索标题与标签 · 0 篇';
           } else {
-            resultCount.textContent = `显示 ${visibleCount} 篇`;
+            resultCount.textContent = `${visibleCount} / ${cards.length} 篇`;
           }
         }
 
@@ -744,7 +763,6 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
   </script>
 
   <style>
-    .notes-library { padding-top: 30px; }
     .knowledge-toolbar { display: grid; grid-template-columns: minmax(260px, 1.5fr) minmax(150px, .7fr) minmax(150px, .7fr) auto; gap: 10px; align-items: end; margin-bottom: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); }
     .toolbar-primary, .toolbar-secondary { display: contents; }
     .knowledge-toolbar label { min-width: 0; }
@@ -799,12 +817,6 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
     .search-status__btn:hover, .search-status__btn:focus-visible { border-color: var(--accent); color: var(--text); outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent); outline-offset: 1px; }
     .search-status__btn[hidden] { display: none; }
 
-    .note-result[hidden] { display: none; }
-    .note-result { display: flex; flex-direction: column; min-width: 0; }
-    .note-result :global(.post-card) { flex: 1; }
-    .note-result-head { display: flex; justify-content: flex-end; gap: 12px; margin: 0 4px 6px; color: var(--muted); font-size: .64rem; letter-spacing: .06em; }
-    .note-result-head a { color: var(--accent); text-decoration: none; transition: opacity .18s ease; }
-    .note-result-head a:hover { opacity: .82; }
 
     .empty-state p { margin: 0; }
     .empty-reset { margin-top: 14px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: 500 .74rem 'DM Mono', monospace; cursor: pointer; transition: border-color .18s ease, color .18s ease; }
@@ -821,11 +833,6 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
     }
 
     @media (max-width: 560px) {
-      .page-hero.notes-hero { padding: 18px 0 14px; }
-      .page-hero.notes-hero h1 { margin-top: 4px; font-size: clamp(1.75rem, 8.5vw, 2.2rem); }
-      .page-hero.notes-hero > p:not(.update-date) { margin-top: 8px; font-size: .9rem; line-height: 1.5; }
-      .page-hero.notes-hero .update-date { margin-top: 6px; font-size: .74rem; }
-      .section.notes-library { padding-top: 14px; }
       .knowledge-toolbar { margin-bottom: 10px; padding: 10px; border-radius: 12px; }
       .knowledge-search .toolbar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .search-icon { left: 10px; }
@@ -842,6 +849,73 @@ const formatNoteLabel = (category: string, noteSeries: string, hasRelatedExperie
       .active-filters { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-top: 0; margin-bottom: 12px; padding: 8px 10px; }
       .active-filters__chips { grid-column: 1 / -1; }
       .search-status { margin-bottom: 12px; padding: 10px 12px; font-size: .78rem; }
+    }
+
+    .search-kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search-field:focus-within .search-kbd, .search-clear:not([hidden]) + .search-kbd { display: none; }
+    .notes-ledger { overflow-wrap: anywhere; display: grid; padding-bottom: 72px; }
+    .note-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 156px minmax(0, 1fr) auto;
+      gap: 12px 32px;
+      align-items: baseline;
+      padding-block: 24px;
+      padding-inline: 0;
+      border-bottom: 1px solid var(--line);
+      transition: padding-left 200ms var(--ease-out);
+    }
+    .note-row[hidden] { display: none; }
+    .note-row::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 24px;
+      bottom: 24px;
+      width: 2px;
+      background: var(--accent);
+      opacity: 0;
+      transform: scaleY(0.3);
+      transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    }
+    .note-row:hover { padding-left: 16px; }
+    .note-row:hover::before { opacity: 1; transform: scaleY(1); }
+    .note-series-col { display: grid; gap: 4px; align-content: start; }
+    .note-row-title-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 14px;
+      margin-bottom: 6px;
+    }
+    .note-row-title {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      transition: color 180ms var(--ease-out);
+    }
+    .note-row-title a { text-decoration: none; }
+    .note-row:hover .note-row-title { color: var(--accent); }
+    .note-row-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--text-body);
+      max-width: 62ch;
+    }
+    .note-row-right {
+      display: grid;
+      justify-items: end;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 680px) {
+      .search-kbd { display: none; }
+      .note-row { grid-template-columns: 1fr; gap: 6px; }
+      .note-row-right { justify-items: start; }
     }
   </style>
 </Layout>

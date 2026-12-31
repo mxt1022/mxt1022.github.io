@@ -1,8 +1,7 @@
 ---
-import type { CollectionEntry } from 'astro:content';
-import CollapsibleContestSection from './CollapsibleContestSection.astro';
-import CompetitionProgress from './CompetitionProgress.astro';
 import Icon from './Icon.astro';
+import type { CollectionEntry } from 'astro:content';
+import CompetitionProgress from './CompetitionProgress.astro';
 import { formatDate, withBase } from '../utils/site';
 import { getActiveContentStatus } from '../utils/content-status';
 
@@ -27,22 +26,15 @@ const filterOptions = [
 ];
 ---
 
-<CollapsibleContestSection
-  id="ai-competitions"
-  eyebrow="02 / AI COMPETITIONS"
-  title="AI 竞赛经历"
-  description="每场比赛集中展示任务介绍、实践状态和提交时间轴；按时间保留改进策略、分数变化与实验结论。"
-  count={experiences.length}
-  countLabel="场竞赛"
->
-    <dl class="ai-overview" aria-label="AI 竞赛统计">
-      <div><dt>{experiences.length}</dt><dd>AI 竞赛与实践</dd></div>
-      <div><dt>{trackedExperiences.length}</dt><dd>包含提交时间轴</dd></div>
-      <div><dt>{submissionCount}</dt><dd>记录的提交与实验</dd></div>
-      <div><dt>{platformCount}</dt><dd>竞赛平台</dd></div>
-    </dl>
-    <div class="ai-filter-bar">
-      <div class="ai-filter-group" role="group" aria-label="筛选 AI 竞赛经历">
+<section class="band" id="ai-competitions" aria-label="AI 竞赛与实验时间轴">
+  <div class="shell">
+    <div class="band-head">
+      <h2>AI 竞赛与实验时间轴</h2>
+      <p>共 {platformCount} 个平台、{submissionCount} 次提交与实验。展开任意赛事即可查看每次提交的精确时间、策略改动与线上指标走势。</p>
+    </div>
+
+    <div class="ai-toolbar">
+      <div class="segmented ai-filter-group" role="group" aria-label="筛选 AI 竞赛经历">
         {filterOptions.map((option) => (
           <button
             class:list={['ai-filter-button', { active: option.value === 'all' }]}
@@ -51,60 +43,52 @@ const filterOptions = [
             aria-pressed={option.value === 'all' ? 'true' : 'false'}
           >
             <span>{option.label}</span>
-            <span class="ai-filter-badge" aria-hidden="true">{option.count}</span>
+            <span class="tab-n" aria-hidden="true">{option.count}</span>
           </button>
         ))}
       </div>
-      <p id="ai-filter-count" class="ai-filter-count" role="status" aria-live="polite" aria-atomic="true">
-        共 {experiences.length} 条记录
-      </p>
+      <span class="meta-text" id="ai-filter-count" aria-live="polite">{experiences.length} 场竞赛</span>
     </div>
-    <div class="ai-experience-list">
-      {experiences.map((entry) => {
+
+    <div class="contest-accordion">
+      {experiences.map((entry, idx) => {
         const progress = entry.data.progress;
         const submissions = progress
           ? [...progress.submissions].sort((a, b) => a.time.valueOf() - b.time.valueOf())
           : [];
-        const scores = submissions.map((submission) => submission.score);
-        const bestScore = progress && scores.length
-          ? (progress.goal === 'lower' ? Math.min(...scores) : Math.max(...scores))
+        const firstScore = submissions[0]?.score ?? null;
+        const bestScore = progress && submissions.length
+          ? (progress.goal === 'lower'
+              ? Math.min(...submissions.map((s) => s.score))
+              : Math.max(...submissions.map((s) => s.score)))
           : null;
-        const latestScore = submissions.at(-1)?.score ?? null;
+        const dec = progress?.precision ?? 2;
         const activeStatus = getActiveContentStatus(entry.data.status);
-        const formatScore = (score: number | null) =>
-          score === null || !progress ? '—' : `${score.toFixed(progress.precision)}${progress.scoreSuffix}`;
+        const deltaLabel = progress && firstScore !== null && bestScore !== null
+          ? `${progress.metric} ${firstScore.toFixed(dec)} → ${bestScore.toFixed(dec)}${progress.scoreSuffix}`
+          : entry.data.status || '实践记录';
 
         return (
           <details
             class="ai-experience"
+            open={idx === 0}
             data-ai-kind={progress ? 'tracked' : 'practice'}
             data-ai-demo={progress?.demo ? 'true' : 'false'}
           >
-            <summary class="ai-experience-intro">
-              <div class="timeline-meta">
-                <div>{formatDate(entry.data.date)}</div>
-                <div>{entry.data.platform}</div>
-                {activeStatus && <span class="content-status">{activeStatus}</span>}
+            <summary>
+              <div class="contest-summary-date">
+                <strong>{formatDate(entry.data.updated ?? entry.data.date)}</strong>
+                <span>{entry.data.platform}{submissions.length ? ` · ${submissions.length} 次提交` : ''}</span>
               </div>
-              <div class="ai-experience-copy">
-                <span class="eyebrow">{progress ? 'SUBMISSION TRACKED' : 'PRACTICE LOG'}</span>
-                <h3><a href={withBase(`/contests/${entry.id}/`)}>{entry.data.title}</a></h3>
-                <p>{entry.data.description}</p>
-                <div class="tag-list">{entry.data.tags.map((tag: string) => <span class="tag">#{tag}</span>)}</div>
-              </div>
-              <dl class="ai-summary-metrics" aria-label={`${entry.data.title} 摘要`}>
-                <div><dt>{submissions.length || '—'}</dt><dd>提交</dd></div>
-                <div><dt>{formatScore(bestScore)}</dt><dd>最佳</dd></div>
-                <div><dt>{formatScore(latestScore)}</dt><dd>最新</dd></div>
-              </dl>
-              <span class="ai-expand-label">
-                <span class="when-closed">展开记录</span>
-                <span class="when-open">收起记录</span>
-                <i aria-hidden="true"><Icon name="chevron-down" size={13} /></i>
-              </span>
+              <span class="item-title">{entry.data.title}</span>
+              <span class="contest-delta">{deltaLabel}</span>
+              <span class="accordion-chevron" aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
             </summary>
-            {progress && (
-              <div class="ai-experience-progress">
+
+            <div class="contest-body">
+              <p class="body-copy">{entry.data.description}</p>
+              <span class="meta-text">{[activeStatus, ...entry.data.tags].filter(Boolean).join(' · ')}</span>
+              {progress ? (
                 <CompetitionProgress
                   title={entry.data.title}
                   platform={entry.data.platform}
@@ -112,20 +96,19 @@ const filterOptions = [
                   href={withBase(`/contests/${entry.id}/`)}
                   compact
                 />
-              </div>
-            )}
-            {!progress && (
-              <div class="ai-practice-note">
-                <p>这项实践暂未配置提交分数时间轴，完整过程与方法记录保存在复盘文章中。</p>
-                <a class="text-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 <Icon name="arrow-right" /></a>
-              </div>
-            )}
+              ) : (
+                <div class="ai-practice-note">
+                  <a class="accent-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 <Icon name="arrow-right" /></a>
+                </div>
+              )}
+            </div>
           </details>
         );
       })}
       <p id="ai-filter-empty" class="empty-state" hidden>当前筛选下没有对应的 AI 竞赛记录。</p>
     </div>
-</CollapsibleContestSection>
+  </div>
+</section>
 
 <script>
   let stopAiMotion: (() => void) | undefined;
@@ -232,91 +215,70 @@ const filterOptions = [
 </script>
 
 <style>
-  .ai-experience-list { display: grid; gap: clamp(18px, 3vw, 28px); }
-  .ai-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
-  .ai-overview div { min-width: 0; padding: 20px; border-right: 1px solid var(--line); }
-  .ai-overview div:last-child { border-right: 0; }
-  .ai-overview dt { color: var(--text); font: 500 clamp(1.4rem, 3vw, 2rem) 'DM Mono', monospace; font-variant-numeric: tabular-nums; }
-  .ai-overview dd { margin: 4px 0 0; color: var(--muted); font-size: .72rem; }
-  .ai-filter-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; align-items: center; margin: 0 0 24px; }
-  .ai-filter-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .ai-filter-button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font: 500 .72rem/1.2 'DM Mono', monospace; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .14s ease; }
-  .ai-filter-button:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--text); }
-  .ai-filter-button:active { transform: translateY(1px); }
-  .ai-filter-button.active,
-  .ai-filter-button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: inset 0 1px 0 var(--rim-top-strong), 0 4px 14px -6px var(--accent-glow); }
-  .ai-filter-button.active:hover,
-  .ai-filter-button[aria-pressed='true']:hover { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 var(--rim-top-strong), 0 6px 18px -6px var(--accent-glow); }
-  .ai-filter-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
-  .ai-filter-button.active:focus-visible,
-  .ai-filter-button[aria-pressed='true']:focus-visible { color: var(--accent-ink); }
-  .ai-filter-badge { padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .64rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
-  .ai-filter-button:hover .ai-filter-badge { color: var(--text); }
-  .ai-filter-button.active .ai-filter-badge,
-  .ai-filter-button[aria-pressed='true'] .ai-filter-badge { background: color-mix(in srgb, var(--accent-ink) 16%, transparent); color: var(--accent-ink); }
-  .ai-filter-count { margin: 0; color: var(--muted); font: .7rem/1.4 'DM Mono', monospace; font-variant-numeric: tabular-nums; }
-  .ai-experience { display: block; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; transition: border-color .22s ease, box-shadow .24s ease; }
-  .ai-experience:hover, .ai-experience[open] { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
-  .ai-experience[hidden] { display: none; }
-  .ai-experience-intro { position: relative; display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(256px, max-content); gap: clamp(20px, 3vw, 40px); align-items: start; padding: clamp(24px, 3.2vw, 36px) clamp(24px, 3.2vw, 36px) clamp(38px, 4vw, 46px); cursor: pointer; list-style: none; }
-  .ai-experience-intro::-webkit-details-marker { display: none; }
-  .ai-experience-intro:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 13px; }
-  .ai-experience-intro .timeline-meta { display: grid; gap: 4px; align-content: start; min-width: 0; color: var(--muted); font: .76rem/1.6 'DM Mono', monospace; overflow-wrap: anywhere; }
-  .ai-experience-copy { min-width: 0; }
-  .ai-experience-intro h3 { margin: 10px 0 12px; font-size: clamp(1.3rem, 2.6vw, 1.85rem); line-height: 1.25; overflow-wrap: anywhere; }
-  .ai-experience-intro h3 a { text-decoration: none; transition: color .18s ease; }
-  .ai-experience-intro h3 a:hover { color: var(--accent); }
-  .ai-experience-intro h3 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .ai-experience-intro p { margin: 0 0 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .ai-summary-metrics { display: grid; grid-template-columns: minmax(56px, auto) repeat(2, minmax(max-content, 1fr)); align-self: center; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-  .ai-summary-metrics div { min-width: 0; padding: 10px 12px; border-left: 1px solid var(--line); }
-  .ai-summary-metrics div:first-child { border-left: 0; }
-  .ai-summary-metrics dt { color: var(--text); font: 500 .86rem/1.25 'DM Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ai-summary-metrics dd { margin: 4px 0 0; color: var(--muted); font-size: .64rem; }
-  .ai-expand-label { position: absolute; right: 20px; bottom: 13px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: .64rem 'DM Mono', monospace; transition: color .18s ease; }
-  .ai-expand-label i { display: inline-flex; align-items: center; font-style: normal; transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
-  .ai-expand-label .when-open { display: none; }
-  .ai-experience[open] .ai-expand-label .when-closed { display: none; }
-  .ai-experience[open] .ai-expand-label .when-open { display: inline; }
-  .ai-experience[open] .ai-expand-label { color: var(--accent); }
-  .ai-experience[open] .ai-expand-label i { transform: rotate(180deg); }
-  .ai-experience-progress, .ai-practice-note { width: 100%; margin: 12px 0 0; }
-  .ai-practice-note { display: flex; justify-content: space-between; gap: 24px; align-items: center; padding: 20px 24px; border-left: 2px solid var(--accent); background: var(--surface); }
-  .ai-practice-note p { margin: 0; color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
-  .ai-practice-note .text-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .ai-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-bottom: 20px;
+  }
+  .contest-accordion { overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+  .contest-accordion details { border-bottom: 1px solid var(--line); }
+  .contest-accordion details[hidden] { display: none; }
+  .contest-accordion summary {
+    display: grid;
+    grid-template-columns: 172px minmax(0, 1fr) 210px auto;
+    gap: 12px 24px;
+    align-items: center;
+    padding: 24px 0;
+    list-style: none;
+    cursor: pointer;
+  }
+  .contest-accordion summary::-webkit-details-marker { display: none; }
+  .contest-accordion summary:hover .item-title { color: var(--accent); }
+  .contest-summary-date { display: grid; gap: 2px; }
+  .contest-summary-date strong {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--text);
+  }
+  .contest-summary-date span { font-size: var(--text-sm); color: var(--muted); }
+  .contest-delta {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--accent);
+    text-align: right;
+  }
+  .accordion-chevron {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    transition: transform 200ms var(--ease-out), color 180ms var(--ease-out);
+  }
+  .contest-accordion details[open] .accordion-chevron {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+  .contest-body {
+    padding: 0 0 32px 196px;
+    display: grid;
+    gap: 18px;
+  }
+  .ai-practice-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 18px 20px;
+    border-left: 2px solid var(--accent);
+    background: var(--surface);
+  }
 
   @media (max-width: 960px) {
-    .ai-experience-intro { grid-template-columns: 130px minmax(0, 1fr); gap: 18px 24px; }
-    .ai-summary-metrics { grid-column: 1 / -1; align-self: stretch; grid-template-columns: minmax(72px, .65fr) repeat(2, minmax(0, 1fr)); }
-  }
-
-  @media (max-width: 560px) {
-    .ai-experience-intro { grid-template-columns: 1fr; gap: 14px; padding: 20px 16px 46px; }
-    .ai-experience-intro .timeline-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-    .ai-experience-intro h3 { font-size: clamp(1.18rem, 5.2vw, 1.45rem); line-height: 1.3; }
-    .ai-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ai-overview div:nth-child(2) { border-right: 0; }
-    .ai-overview div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-    .ai-filter-count { width: 100%; }
-    .ai-summary-metrics { margin: 4px 0 0; grid-template-columns: minmax(52px, auto) repeat(2, minmax(0, 1fr)); }
-    .ai-expand-label { right: 16px; bottom: 12px; }
-    .ai-practice-note { align-items: flex-start; flex-direction: column; padding: 16px; }
-  }
-
-  @media (max-width: 420px) {
-    .ai-overview div { padding: 14px 12px; }
-    .ai-experience-intro { padding: 18px 14px 44px; }
-    .ai-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ai-summary-metrics div:first-child { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 12px; border-left: 0; border-bottom: 1px solid var(--line); }
-    .ai-summary-metrics div:first-child dd { margin: 0; }
-    .ai-summary-metrics div:nth-child(2) { border-left: 0; }
-    .ai-summary-metrics div:nth-child(n+2) { padding: 10px; }
-    .ai-summary-metrics dt { font-size: .82rem; white-space: normal; overflow-wrap: anywhere; }
-    .ai-expand-label { right: 14px; bottom: 12px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ai-filter-button, .ai-expand-label i { transition: none; }
-    .ai-filter-button:active { transform: none; }
+    .contest-accordion summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+    .accordion-chevron { grid-column: 2; grid-row: 1 / 4; }
+    .contest-delta { text-align: left; }
+    .contest-body { padding-left: 0; }
   }
 </style>
