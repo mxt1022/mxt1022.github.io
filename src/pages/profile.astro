@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import Icon from '../components/Icon.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import TechStackOrbit from '../components/TechStackOrbit.astro';
 import Layout from '../layouts/Layout.astro';
@@ -120,7 +121,7 @@ const personSchema = {
         <p class="personal-role">Engineer · Algorithms · Artificial Intelligence</p>
         <p class="personal-lead">初入职场的一名点点点工程师，关注程序设计、机器学习竞赛、Agent 开发与其他前沿工具和项目。这个页面集中展示我的学习方向、项目实践、竞赛经历与近期输出。</p>
         <div class="personal-actions">
-          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub <Icon name="arrow-up-right" /></a>
           <a class="button" href={withBase('/contests/')}>竞赛记录</a>
           <a class="button" href="mailto:mxt1022@outlook.com">Email</a>
         </div>

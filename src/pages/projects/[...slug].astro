@@ -1,5 +1,6 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Icon from '../../components/Icon.astro';
 import Layout from '../../layouts/Layout.astro';
 import { formatDate, withBase } from '../../utils/site';
 import { absoluteSiteUrl, createBreadcrumbSchema } from '../../utils/structured-data';
@@ -48,7 +49,7 @@ const projectBreadcrumbs = createBreadcrumbSchema([
 >
   <header class="article-header project-header">
     <div class="shell">
-      <a class="back-link" href={withBase('/projects/')}>← 返回项目案例</a>
+      <a class="back-link" href={withBase('/projects/')}><Icon name="arrow-left" /> 返回项目案例</a>
       <span class="eyebrow">{project.data.status} / {project.data.role}</span>
       <h1>{project.data.title}</h1>
       <p>{project.data.description}</p>
@@ -57,16 +58,20 @@ const projectBreadcrumbs = createBreadcrumbSchema([
         {project.data.updated && <span>更新于 {formatDate(project.data.updated)}</span>}
       </div>
       <div class="project-links">
-        {project.data.links.map((link, index) => (
-          <a
-            class:list={['button', { primary: index === 0 }]}
-            href={resolveHref(link.href)}
-            target={link.href.startsWith('http') ? '_blank' : undefined}
-            rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
-          >
-            {link.label}{link.href.startsWith('http') ? ' ↗' : ' →'}
-          </a>
-        ))}
+        {project.data.links.map((link, index) => {
+          const isExternal = link.href.startsWith('http');
+          return (
+            <a
+              class:list={['button', { primary: index === 0 }]}
+              href={resolveHref(link.href)}
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noreferrer' : undefined}
+            >
+              {link.label}
+              <Icon name={isExternal ? 'arrow-up-right' : 'arrow-right'} />
+            </a>
+          );
+        })}
       </div>
     </div>
   </header>

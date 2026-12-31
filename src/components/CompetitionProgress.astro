@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
 
 type Progress = NonNullable<CollectionEntry<'experiences'>['data']['progress']>;
 
@@ -41,7 +42,7 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
         <span class="eyebrow">提交明细 / {progress.metric}</span>
         {progress.demo && <span class="demo-badge">示例数据</span>}
       </div>
-      {href && <a class="progress-link" href={href} aria-label={`查看 ${title} 的完整复盘`}>完整复盘 →</a>}
+      {href && <a class="progress-link" href={href} aria-label={`查看 ${title} 的完整复盘`}>完整复盘 <Icon name="arrow-right" /></a>}
     </header>
   ) : (
     <header class="progress-header">
@@ -53,7 +54,7 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
         <h2>提交时间轴</h2>
         <p>{platform} · {progress.metric} · {progress.goal === 'higher' ? '分数越高越好' : '分数越低越好'}</p>
       </div>
-      {href && <a class="progress-link" href={href} aria-label={`查看 ${title} 的完整复盘`}>完整复盘 →</a>}
+      {href && <a class="progress-link" href={href} aria-label={`查看 ${title} 的完整复盘`}>完整复盘 <Icon name="arrow-right" /></a>}
     </header>
   )}
 
@@ -169,26 +170,29 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
 </script>
 
 <style>
-  :global(html[data-theme='light']) .progress-card { --contest-ink: color-mix(in srgb, var(--contest-accent) 40%, var(--text)); }
-  .progress-card { border: 1px solid var(--line); border-radius: 16px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
+  .progress-card { --contest-ink: color-mix(in srgb, var(--contest-accent) 72%, var(--text)); border: 1px solid var(--line); border-radius: 16px; background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
+  :global(html[data-theme='light']) .progress-card { --contest-ink: color-mix(in srgb, var(--contest-accent) 44%, var(--text)); }
   .progress-card.compact { border: 0; border-radius: 0; background: var(--surface-2); box-shadow: none; }
   .progress-header { display: flex; justify-content: space-between; gap: 28px; align-items: start; padding: clamp(24px, 4vw, 36px); border-bottom: 1px solid var(--line); background: linear-gradient(135deg, color-mix(in srgb, var(--contest-accent) 11%, var(--surface)), var(--surface) 58%); }
-  .progress-compact-header { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 16px clamp(24px, 4vw, 36px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .progress-kicker { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .progress-card .eyebrow { color: var(--contest-ink, var(--contest-accent)); }
+  .progress-header > div { min-width: 0; }
+  .progress-compact-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; align-items: center; padding: 16px clamp(20px, 4vw, 36px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .progress-kicker { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
+  .progress-card .eyebrow { color: var(--contest-ink); overflow-wrap: anywhere; }
   .demo-badge { padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--contest-accent) 42%, var(--line)); border-radius: 999px; color: var(--muted); font: .65rem 'DM Mono', monospace; }
-  .progress-header h2 { margin: 12px 0 4px; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; }
-  .progress-header p { margin: 0; color: var(--muted); font-size: .8rem; }
-  .progress-link { flex: 0 0 auto; color: var(--contest-ink, var(--contest-accent)); text-decoration: none; font-weight: 700; font-size: .82rem; }
-  .progress-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-bottom: 1px solid var(--line); }
-  .progress-stats div { min-width: 0; padding: 20px clamp(16px, 3vw, 26px); border-right: 1px solid var(--line); }
+  .progress-header h2 { margin: 12px 0 4px; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
+  .progress-header p { margin: 0; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+  .progress-link { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; white-space: nowrap; color: var(--contest-ink); text-decoration: none; font-weight: 700; font-size: .82rem; transition: opacity .18s ease; }
+  .progress-link:hover { opacity: .82; }
+  .progress-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); }
+  .progress-stats div { min-width: 0; padding: 18px clamp(14px, 2.6vw, 24px); border-right: 1px solid var(--line); }
   .progress-stats div:last-child { border-right: 0; }
-  .progress-stats dt { overflow: hidden; color: var(--text); font: 500 clamp(1.05rem, 2.5vw, 1.55rem) 'DM Mono', monospace; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-stats dt { color: var(--text); font: 500 clamp(.98rem, 2.2vw, 1.48rem)/1.25 'DM Mono', monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .progress-stats dd { margin: 5px 0 0; color: var(--muted); font-size: .7rem; }
-  .submission-timeline { margin: 0; padding: 8px clamp(24px, 4vw, 36px) 18px; list-style: none; }
+  .submission-timeline { margin: 0; padding: 8px clamp(20px, 4vw, 36px) 18px; list-style: none; }
   .submission-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; }
-  .submission-rail { --node-top: 30px; --node-size: 28px; position: relative; display: flex; justify-content: center; padding-top: var(--node-top); }
-  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: var(--node-size); height: var(--node-size); border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-ink, var(--contest-accent)); font: .64rem 'DM Mono', monospace; }
+  .submission-rail { --node-top: 26px; --node-size: 28px; position: relative; display: flex; justify-content: center; padding-top: var(--node-top); }
+  .submission-rail span { position: relative; z-index: 1; display: grid; place-items: center; width: var(--node-size); height: var(--node-size); border: 1px solid color-mix(in srgb, var(--contest-accent) 60%, var(--line)); border-radius: 50%; background: var(--surface); color: var(--contest-ink); font: .64rem 'DM Mono', monospace; }
   .submission-pencil {
     position: absolute;
     top: calc(var(--node-top) + var(--node-size) / 2);
@@ -211,28 +215,49 @@ const formatTime = (date: Date) => new Intl.DateTimeFormat('zh-CN', {
     from { clip-path: inset(0 0 100% 0); }
     to { clip-path: inset(0 0 0% 0); }
   }
-  .submission-content { padding: 24px 0; border-bottom: 1px solid var(--line); }
+  .submission-content { min-width: 0; padding: 22px 0; border-bottom: 1px solid var(--line); }
   .submission-item:last-child .submission-content { border-bottom: 0; }
-  .submission-heading { display: flex; justify-content: space-between; gap: 24px; align-items: start; }
-  .submission-heading time { color: var(--muted); font-size: .68rem; }
-  .submission-heading .submission-title { margin: 5px 0 0; font-size: 1rem; }
+  .submission-heading { display: flex; justify-content: space-between; gap: 16px 24px; align-items: start; }
+  .submission-heading > div:first-child { min-width: 0; flex: 1 1 auto; }
+  .submission-heading time { display: block; color: var(--muted); font-size: .7rem; }
+  .submission-heading .submission-title { margin: 5px 0 0; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
   .submission-score { flex: 0 0 auto; text-align: right; }
-  .submission-score strong, .submission-score span { display: block; font-family: 'DM Mono', monospace; }
-  .submission-score strong { font-size: 1rem; }
-  .submission-score span { margin-top: 3px; color: var(--muted); font-size: .68rem; }
-  .submission-score span.positive { color: var(--contest-ink, var(--contest-accent)); }
+  .submission-score strong, .submission-score span { display: block; font-family: 'DM Mono', monospace; font-variant-numeric: tabular-nums; }
+  .submission-score strong { color: var(--text); font-size: 1rem; line-height: 1.25; }
+  .submission-score span { margin-top: 3px; color: var(--muted); font-size: .72rem; }
+  .submission-score span.positive { color: var(--contest-ink); }
   .submission-score span.negative { color: var(--orange); }
-  .submission-content p { margin: 12px 0 0; color: var(--muted); }
-  .submission-content small { display: block; margin-top: 8px; color: color-mix(in srgb, var(--muted) 78%, transparent); }
+  .submission-content p { margin: 10px 0 0; color: color-mix(in srgb, var(--text) 82%, var(--muted)); font-size: .92rem; line-height: 1.65; overflow-wrap: anywhere; }
+  .submission-content small { display: block; margin-top: 8px; color: var(--muted); font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere; }
   @media (max-width: 680px) {
     .progress-header { display: block; }
+    .progress-compact-header { padding: 14px 16px; }
     .progress-link { display: inline-flex; margin-top: 16px; }
-    .progress-stats { grid-template-columns: repeat(2, 1fr); }
+    .progress-compact-header .progress-link { margin-top: 0; }
+    .progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .progress-stats div:nth-child(2) { border-right: 0; }
     .progress-stats div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-    .submission-timeline { padding-inline: 14px; }
-    .submission-item { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
-    .submission-heading { gap: 14px; }
-    .submission-score strong { font-size: .85rem; }
+    .submission-timeline { padding: 6px 14px 16px; }
+    .submission-item { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; }
+    .submission-rail { --node-top: 20px; --node-size: 26px; }
+    .submission-content { padding: 18px 0; }
+    .submission-heading { gap: 12px; }
+    .submission-score strong { font-size: .9rem; }
+  }
+  @media (max-width: 520px) {
+    .submission-heading { flex-direction: column; gap: 8px; }
+    .submission-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; max-width: 100%; text-align: left; }
+    .submission-score strong, .submission-score span { overflow-wrap: anywhere; }
+    .submission-score span { margin-top: 0; }
+    .submission-content p { font-size: .86rem; line-height: 1.6; }
+    .submission-content small { font-size: .75rem; }
+  }
+  @media (max-width: 420px) {
+    .progress-compact-header { padding: 12px; }
+    .progress-stats div { padding: 14px 12px; }
+    .submission-timeline { padding: 4px 10px 14px; }
+    .submission-item { grid-template-columns: 26px minmax(0, 1fr); gap: 10px; }
+    .submission-rail { --node-top: 18px; --node-size: 24px; }
+    .submission-rail span { font-size: .6rem; }
   }
 </style>

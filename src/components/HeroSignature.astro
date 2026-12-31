@@ -1,4 +1,6 @@
 ---
+import Icon from './Icon.astro';
+
 const strokes = [
   // The filled outlines carry the pressure changes. The centerlines only reveal the ink in pen order.
   { // m
@@ -133,9 +135,7 @@ const layers = [0, 1, 2, 3].map((layerIndex) =>
   <div class="signature-meta">
     <span class="signature-note" lang="en">keep iterating</span>
     <button type="button" data-replay-signature aria-label="重播签名动画" title="重播签名动画">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 8a6.3 6.3 0 1 1 .7 6M4 8V3.7M4 8h4.2" />
-      </svg>
+      <Icon name="refresh" size={16} />
     </button>
   </div>
 </div>
@@ -184,7 +184,6 @@ const layers = [0, 1, 2, 3].map((layerIndex) =>
     cursor: pointer;
     transition: background-color .18s ease, color .18s ease, transform .18s ease;
   }
-  button svg { width: 16px; height: 16px; }
   button:hover { background: var(--surface-2); color: var(--text); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

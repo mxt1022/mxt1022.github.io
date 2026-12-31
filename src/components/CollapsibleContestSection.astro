@@ -1,4 +1,6 @@
 ---
+import Icon from './Icon.astro';
+
 interface Props {
   id: string;
   eyebrow: string;
@@ -35,7 +37,7 @@ const {
             <span class="when-closed">展开全部记录</span>
             <span class="when-open">收起整个板块</span>
           </span>
-          <i>↓</i>
+          <i><Icon name="chevron-down" size={16} /></i>
         </div>
       </summary>
       <div class="contest-section-content">
@@ -46,15 +48,18 @@ const {
 </section>
 
 <style>
-  .contest-section { padding: clamp(38px, 6vw, 64px) 0; }
+  .contest-section { padding: clamp(38px, 6vw, 64px) 0; scroll-margin-top: var(--contest-anchor-offset, 96px); }
+  .contest-section:focus { outline: none; }
+  .contest-section:focus-visible .contest-section-fold { outline: 2px solid var(--accent); outline-offset: 3px; }
   .contest-section-fold { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card-bg); box-shadow: var(--card-shadow); transition: border-color .22s ease, box-shadow .24s ease; }
   .contest-section-fold:hover { border-color: color-mix(in srgb, var(--accent) 46%, var(--line)); box-shadow: var(--card-shadow-hover); }
   .contest-section-fold[open] { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); box-shadow: var(--card-shadow-hover); }
   .contest-section-summary { display: grid; grid-template-columns: minmax(240px, .82fr) minmax(300px, 1fr) auto; gap: clamp(24px, 4vw, 52px); align-items: end; padding: clamp(26px, 4vw, 40px); cursor: pointer; list-style: none; }
   .contest-section-summary::-webkit-details-marker { display: none; }
-  .contest-section-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-  .contest-section-title h2 { margin: 8px 0 0; font-size: clamp(1.8rem, 4vw, 3.25rem); line-height: 1.04; letter-spacing: -.05em; }
-  .contest-section-summary > p { max-width: 520px; margin: 0; color: var(--muted); font-size: .9rem; }
+  .contest-section-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 14px; }
+  .contest-section-title { min-width: 0; }
+  .contest-section-title h2 { margin: 8px 0 0; font-size: clamp(1.8rem, 4vw, 3.25rem); line-height: 1.04; letter-spacing: -.05em; overflow-wrap: anywhere; }
+  .contest-section-summary > p { min-width: 0; max-width: 520px; margin: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
   .contest-section-control { display: grid; grid-template-columns: auto 38px; gap: 6px 14px; align-items: center; justify-items: end; min-width: 146px; color: var(--muted); font: .66rem 'DM Mono', monospace; white-space: nowrap; }
   .contest-section-count { grid-column: 1; color: var(--text); }
   .contest-section-count strong { margin-right: 3px; color: var(--accent); font-size: 1.1rem; }
@@ -69,6 +74,7 @@ const {
   .contest-section-content { padding: clamp(24px, 4vw, 40px); }
 
   @media (max-width: 820px) {
+    .contest-section { scroll-margin-top: var(--contest-anchor-offset, 132px); }
     .contest-section-summary { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
     .contest-section-summary > p { grid-column: 1 / -1; grid-row: 2; }
     .contest-section-control { grid-column: 2; grid-row: 1; }
@@ -76,11 +82,16 @@ const {
 
   @media (max-width: 560px) {
     .contest-section { padding: 30px 0; }
-    .contest-section-summary { grid-template-columns: 1fr; gap: 18px; padding: 24px 20px; }
+    .contest-section-summary { grid-template-columns: 1fr; gap: 18px; padding: 22px 18px; }
     .contest-section-summary > p { grid-column: 1; grid-row: auto; }
     .contest-section-control { grid-column: 1; grid-row: auto; grid-template-columns: auto 34px; justify-items: start; min-width: 0; }
     .contest-section-control i { width: 34px; height: 34px; }
-    .contest-section-content { padding: 20px; }
+    .contest-section-content { padding: 16px; }
+  }
+
+  @media (max-width: 420px) {
+    .contest-section-summary { padding: 20px 14px; }
+    .contest-section-content { padding: 12px; }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,7 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import CompetitionProgress from '../../components/CompetitionProgress.astro';
+import Icon from '../../components/Icon.astro';
 import Layout from '../../layouts/Layout.astro';
 import { siteImages } from '../../utils/images';
 import { formatDate, withBase } from '../../utils/site';
@@ -53,7 +54,7 @@ const contestBreadcrumbs = createBreadcrumbSchema([
 >
   <header class="article-header">
     <div class="narrow">
-      <a class="back-link" href={withBase('/contests/')}>← 返回竞赛经历</a>
+      <a class="back-link" href={withBase('/contests/')}><Icon name="arrow-left" /> 返回竞赛经历</a>
       <span class="eyebrow">{entry.data.type} / {entry.data.platform}</span>
       <h1>{entry.data.title}</h1>
       <p>{entry.data.description}</p>
@@ -69,7 +70,7 @@ const contestBreadcrumbs = createBreadcrumbSchema([
       </div>
       <div class="related-learning-links">
         {relatedNotes.map((note) => (
-          <a href={withBase(`/notes/${note.id}/`)}>{note.data.title} →</a>
+          <a href={withBase(`/notes/${note.id}/`)}>{note.data.title} <Icon name="arrow-right" /></a>
         ))}
       </div>
     </aside>

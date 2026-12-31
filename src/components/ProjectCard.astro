@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
 import { formatDate, withBase } from '../utils/site';
 
 interface Props {
@@ -25,7 +26,7 @@ const { project, index = 0 } = Astro.props;
   </ul>
   <div class="project-card__footer">
     <time datetime={(project.data.updated ?? project.data.date).toISOString()}>{formatDate(project.data.updated ?? project.data.date)}</time>
-    <a href={withBase(`/projects/${project.id}/`)}>查看案例 →</a>
+    <a href={withBase(`/projects/${project.id}/`)}>查看案例 <Icon name="arrow-right" /></a>
   </div>
 </article>
 
@@ -44,6 +45,6 @@ const { project, index = 0 } = Astro.props;
   .project-card li { padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: .6rem 'DM Mono', monospace; }
   .project-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
   .project-card__footer time { color: var(--muted); font: .62rem 'DM Mono', monospace; }
-  .project-card__footer a { color: var(--accent); font: .7rem 'DM Mono', monospace; text-decoration: none; transition: opacity .18s ease; }
+  .project-card__footer a { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--accent); font: .7rem 'DM Mono', monospace; text-decoration: none; transition: opacity .18s ease; }
   .project-card__footer a:hover { opacity: .82; }
 </style>

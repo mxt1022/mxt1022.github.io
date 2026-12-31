@@ -19,10 +19,9 @@ const responsiveSet = (prefix: string, widths: number[]) => widths
 
 export const siteImages = {
   logo: {
-    favicon: siteImage('logo-64.png'),
-    nav: siteImage('logo-96.webp'),
-    about: siteImage('logo-420.webp'),
-    aboutSrcSet: responsiveSet('logo', [140, 280, 420]),
+    mark: siteImage('mxt-mark.svg'),
+    favicon: siteImage('mxt-64.png'),
+    touch: siteImage('mxt-180.png'),
   },
   avatar: {
     profile: siteImage('avatar-540.webp'),

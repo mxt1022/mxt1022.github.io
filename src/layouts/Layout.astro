@@ -4,6 +4,7 @@ import '../styles/fonts.css';
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
 import BrandWordmark from '../components/BrandWordmark.astro';
+import Icon from '../components/Icon.astro';
 import manropeFont from '../assets/fonts/manrope-latin.woff2?url';
 import signatureFont from '../assets/fonts/homemade-apple-400.woff2?url';
 import { siteImages } from '../utils/images';
@@ -51,13 +52,13 @@ const schemas = [websiteSchema, ...pageSchemas];
 const serializeSchema = (schema: Record<string, unknown>) =>
   JSON.stringify(schema).replace(/</g, '\\u003c');
 const nav = [
-  { href: '/', label: '首页', short: '首页' },
-  { href: '/profile/', label: '个人主页', short: '个人' },
-  { href: '/notes/', label: '学习记录', short: '学习' },
-  { href: '/projects/', label: '项目案例', short: '项目' },
-  { href: '/contests/', label: '竞赛经历', short: '竞赛' },
-  { href: '/about/', label: '关于本站', short: '关于' },
-];
+  { href: '/', label: '首页', short: '首页', icon: 'home' },
+  { href: '/profile/', label: '个人主页', short: '个人', icon: 'user' },
+  { href: '/notes/', label: '学习记录', short: '学习', icon: 'book' },
+  { href: '/projects/', label: '项目案例', short: '项目', icon: 'layers' },
+  { href: '/contests/', label: '竞赛经历', short: '竞赛', icon: 'trophy' },
+  { href: '/about/', label: '关于本站', short: '关于', icon: 'info' },
+] as const;
 const pageTransition = {
   forwards: {
     old: { name: 'page-out-forward', duration: '160ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
@@ -82,6 +83,8 @@ const pageTransition = {
     <link rel="preload" href={signatureFont} as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/png" sizes="64x64" href={siteImages.logo.favicon} />
+    <link rel="icon" type="image/svg+xml" sizes="any" href={siteImages.logo.mark} />
+    <link rel="apple-touch-icon" sizes="180x180" href={siteImages.logo.touch} />
     <link rel="alternate" type="application/rss+xml" title={siteMeta.title} href={withBase('/rss.xml')} />
     <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
     <meta property="og:type" content={ogType} />
@@ -148,7 +151,7 @@ const pageTransition = {
     <header class="site-header" transition:name="site-header" transition:animate="none">
       <div class="shell nav-wrap">
         <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
-          <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" decoding="async" /></span>
+          <img class="brand-mark" src={siteImages.logo.mark} alt="" width="32" height="32" decoding="async" />
           <BrandWordmark placement="header" />
         </a>
         <nav class="primary-nav" aria-label="主导航">
@@ -159,11 +162,15 @@ const pageTransition = {
               aria-label={item.label}
               aria-current={currentPath === item.href || (item.href !== '/' && currentPath.startsWith(item.href)) ? 'page' : undefined}
             >
-              {item.short}<span class="nav-detail">{item.label.slice(item.short.length)}</span>
+              <Icon name={item.icon} size={17} />
+              <span>{item.short}<span class="nav-detail">{item.label.slice(item.short.length)}</span></span>
             </a>
           ))}
         </nav>
-        <button class="theme-toggle" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+        <button class="theme-toggle" type="button" aria-label="切换到浅色主题" title="切换到浅色主题">
+          <Icon name="sun" size={20} class="theme-sun" />
+          <Icon name="moon" size={20} class="theme-moon" />
+        </button>
       </div>
     </header>
 
@@ -173,15 +180,15 @@ const pageTransition = {
       <div class="shell footer-grid">
         <div>
           <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
-            <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="30" height="30" loading="lazy" decoding="async" /></span>
+            <img class="brand-mark" src={siteImages.logo.mark} alt="" width="32" height="32" loading="lazy" decoding="async" />
             <BrandWordmark placement="footer" />
           </a>
           <p>学习笔记、项目案例与竞赛复盘。</p>
         </div>
         <div class="footer-links">
-          <a href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a href="mailto:mxt1022@outlook.com">Email ↗</a>
-          <a href={withBase('/rss.xml')}>RSS ↗</a>
+          <a href="https://github.com/mxt1022" target="_blank" rel="noreferrer"><Icon name="code" size={18} /> GitHub</a>
+          <a href="mailto:mxt1022@outlook.com"><Icon name="mail" size={17} /> Email</a>
+          <a href={withBase('/rss.xml')}><Icon name="rss" size={17} /> RSS</a>
         </div>
         <p class="copyright">© {new Date().getFullYear()} mxt · Built with Astro</p>
       </div>
@@ -232,12 +239,59 @@ const pageTransition = {
         });
       };
 
+      // Single delegated cursor-sheen tracker for desktop interactive cards.
+      const GLOW_CARD_SELECTOR = '.post-card, .project-card, .tech-item, .hero-panel, .profile-card, .personal-academic-card, .cf-profile-card, .cf-panel, .track';
+      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+      const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      let glowCard: HTMLElement | null = null;
+      let glowX = 0;
+      let glowY = 0;
+      let glowRaf = 0;
+
+      const clearCardGlow = () => {
+        if (glowRaf) {
+          cancelAnimationFrame(glowRaf);
+          glowRaf = 0;
+        }
+        glowCard = null;
+      };
+
+      const flushCardGlow = () => {
+        glowRaf = 0;
+        if (!glowCard || !glowCard.isConnected) return;
+        glowCard.style.setProperty('--mx', `${glowX.toFixed(1)}px`);
+        glowCard.style.setProperty('--my', `${glowY.toFixed(1)}px`);
+      };
+
+      const trackCardGlow = (event: PointerEvent) => {
+        if (event.pointerType === 'touch' || !finePointer.matches || !allowMotion.matches || !(event.target instanceof Element)) return;
+        const card = event.target.closest<HTMLElement>(GLOW_CARD_SELECTOR);
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        glowCard = card;
+        glowX = event.clientX - rect.left;
+        glowY = event.clientY - rect.top;
+        if (!glowRaf) glowRaf = requestAnimationFrame(flushCardGlow);
+      };
+
+      const syncThemeToggleState = (button: HTMLButtonElement, theme = document.documentElement.dataset.theme) => {
+        const isLight = theme === 'light';
+        const label = isLight ? '切换到深色主题' : '切换到浅色主题';
+        button.setAttribute('aria-label', label);
+        button.title = label;
+      };
+
       const setupThemeToggle = () => {
         const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
-        button?.addEventListener('click', () => {
+        if (!button) return;
+        syncThemeToggleState(button);
+        if (button.dataset.themeBound === '1') return;
+        button.dataset.themeBound = '1';
+        button.addEventListener('click', () => {
           const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
           document.documentElement.dataset.theme = next;
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#f3f2ec' : '#0b0d0e');
+          syncThemeToggleState(button, next);
           try {
             localStorage.setItem('theme', next);
           } catch {}
@@ -245,6 +299,7 @@ const pageTransition = {
       };
 
       document.addEventListener('astro:before-swap', (event) => {
+        clearCardGlow();
         event.newDocument.documentElement.setAttribute('data-js', '');
         event.newDocument.documentElement.setAttribute('data-spa-nav', '');
         event.newDocument.documentElement.removeAttribute('data-write-brand');
@@ -255,6 +310,8 @@ const pageTransition = {
         const theme = document.documentElement.dataset.theme || storedTheme;
         event.newDocument.documentElement.dataset.theme = theme;
         event.newDocument.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f2ec' : '#0b0d0e');
+        const nextToggle = event.newDocument.querySelector<HTMLButtonElement>('.theme-toggle');
+        if (nextToggle) syncThemeToggleState(nextToggle, theme);
       });
       function revealCurrentPage() {
         const nav = document.querySelector<HTMLElement>('.primary-nav');
@@ -270,33 +327,11 @@ const pageTransition = {
       window.addEventListener('resize', revealCurrentPage);
       document.addEventListener('astro:page-load', setupThemeToggle);
       document.addEventListener('astro:page-load', setupCodeCopyButtons);
-
-      // Single delegated cursor-sheen tracker for desktop interactive cards.
-      const GLOW_CARD_SELECTOR = '.post-card, .project-card, .tech-item, .hero-panel, .profile-card, .personal-academic-card, .cf-profile-card, .cf-panel';
-      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-      const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-      let glowCard: HTMLElement | null = null;
-      let glowX = 0;
-      let glowY = 0;
-      let glowRaf = 0;
-
-      const flushCardGlow = () => {
-        glowRaf = 0;
-        if (!glowCard || !glowCard.isConnected) return;
-        glowCard.style.setProperty('--mx', `${glowX.toFixed(1)}px`);
-        glowCard.style.setProperty('--my', `${glowY.toFixed(1)}px`);
-      };
-
-      document.addEventListener('pointermove', (event) => {
-        if (!finePointer.matches || !allowMotion.matches || !(event.target instanceof Element)) return;
-        const card = event.target.closest<HTMLElement>(GLOW_CARD_SELECTOR);
-        if (!card) return;
-        const rect = card.getBoundingClientRect();
-        glowCard = card;
-        glowX = event.clientX - rect.left;
-        glowY = event.clientY - rect.top;
-        if (!glowRaf) glowRaf = requestAnimationFrame(flushCardGlow);
-      }, { passive: true });
+      document.addEventListener('pointerover', trackCardGlow, { passive: true });
+      document.addEventListener('pointermove', trackCardGlow, { passive: true });
+      allowMotion.addEventListener('change', () => {
+        if (!allowMotion.matches) clearCardGlow();
+      });
     </script>
   </body>
 </html>
