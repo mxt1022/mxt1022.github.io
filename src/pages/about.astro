@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import Layout from '../layouts/Layout.astro';
 import BrandWordmark from '../components/BrandWordmark.astro';
 import { siteIcon, siteImages } from '../utils/images';
@@ -67,9 +68,7 @@ const contentMap = [
       <aside class="about-aside">
         <img
           class="about-logo"
-          src={siteImages.logo.about}
-          srcset={siteImages.logo.aboutSrcSet}
-          sizes="104px"
+          src={siteImages.logo.mark}
           alt="mxt.log 标志"
           width="104"
           height="104"
@@ -80,8 +79,8 @@ const contentMap = [
           <p class="meta-text" style="margin-top:10px;">一个用于整理学习记录、竞赛实验与项目复盘的长期技术博客。</p>
         </div>
         <div class="about-links">
-          <a class="inline-link" href={withBase('/profile/')}>个人主页 →</a>
-          <a class="inline-link" href={withBase('/rss.xml')}>RSS ↗</a>
+          <a class="inline-link" href={withBase('/profile/')}>个人主页 <Icon name="arrow-right" /></a>
+          <a class="inline-link" href={withBase('/rss.xml')}><Icon name="rss" /> RSS</a>
         </div>
       </aside>
 
@@ -98,7 +97,7 @@ const contentMap = [
               <a class="about-map-row" href={withBase(item.href)}>
                 <strong>{item.title}</strong>
                 <span class="meta-text">{item.description}</span>
-                <span class="accent-link">进入 →</span>
+                <span class="accent-link">进入 <Icon name="arrow-right" /></span>
               </a>
             ))}
           </div>
@@ -123,11 +122,7 @@ const contentMap = [
                         <path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" />
                       </svg>
                     ) : item.icon === 'rss' ? (
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M4 20V11a9 9 0 0 1 9 9H4Z" fill="currentColor" fill-opacity="0.14" stroke="none" />
-                        <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
-                        <circle cx="5.2" cy="18.8" r="1.6" fill="currentColor" stroke="none" />
-                      </svg>
+                      <Icon name="rss" size={22} />
                     ) : (
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M7 18h10a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.2 7.4 4.2 4.2 0 0 0 7 18Z" fill="currentColor" fill-opacity="0.14" />

@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import 'katex/dist/katex.min.css';
 import '../styles/fonts.css';
 import '../styles/global.css';
@@ -50,13 +51,13 @@ const schemas = [websiteSchema, ...pageSchemas];
 const serializeSchema = (schema: Record<string, unknown>) =>
   JSON.stringify(schema).replace(/</g, '\\u003c');
 const nav = [
-  { href: '/', label: '首页', short: '首页' },
-  { href: '/profile/', label: '个人主页', short: '个人' },
-  { href: '/notes/', label: '学习记录', short: '学习' },
-  { href: '/projects/', label: '项目案例', short: '项目' },
-  { href: '/contests/', label: '竞赛经历', short: '竞赛' },
-  { href: '/about/', label: '关于本站', short: '关于' },
-];
+  { href: '/', label: '首页', short: '首页', icon: 'home' },
+  { href: '/profile/', label: '个人主页', short: '个人', icon: 'user' },
+  { href: '/notes/', label: '学习记录', short: '学习', icon: 'book' },
+  { href: '/projects/', label: '项目案例', short: '项目', icon: 'layers' },
+  { href: '/contests/', label: '竞赛经历', short: '竞赛', icon: 'trophy' },
+  { href: '/about/', label: '关于本站', short: '关于', icon: 'info' },
+] as const;
 const pageTransition = {
   forwards: {
     old: { name: 'page-out-forward', duration: '150ms', easing: 'cubic-bezier(.4, 0, 1, 1)', fillMode: 'both' },
@@ -80,6 +81,8 @@ const pageTransition = {
     <link rel="preload" href={manropeFont} as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/png" sizes="64x64" href={siteImages.logo.favicon} />
+    <link rel="icon" type="image/svg+xml" sizes="any" href={siteImages.logo.mark} />
+    <link rel="apple-touch-icon" sizes="180x180" href={siteImages.logo.touch} />
     <link rel="alternate" type="application/rss+xml" title={siteMeta.title} href={withBase('/rss.xml')} />
     <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
     <meta property="og:type" content={ogType} />
@@ -146,7 +149,7 @@ const pageTransition = {
     <header class="site-header" data-site-header transition:name="site-header" transition:animate="none">
       <div class="shell nav-wrap">
         <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
-          <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="34" height="34" decoding="async" /></span>
+          <img class="brand-mark" src={siteImages.logo.mark} alt="" width="34" height="34" decoding="async" />
           <BrandWordmark placement="header" />
         </a>
         <nav class="primary-nav" aria-label="主导航">
@@ -159,19 +162,15 @@ const pageTransition = {
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
               >
-                {item.short}<span class="nav-detail">{item.label.slice(item.short.length)}</span>
+                <Icon name={item.icon} size={17} />
+                <span>{item.short}<span class="nav-detail">{item.label.slice(item.short.length)}</span></span>
               </a>
             );
           })}
         </nav>
-        <button class="theme-toggle" type="button" aria-label="切换明暗主题" title="切换明暗主题">
-          <svg class="icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M16.2 11.8A6.5 6.5 0 0 1 8.2 3.8a6.5 6.5 0 1 0 8 8Z" fill="currentColor" fill-opacity="0.14" />
-          </svg>
-          <svg class="icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="10" cy="10" r="3.4" fill="currentColor" fill-opacity="0.14" />
-            <path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7 14 6M6 14l-1.3 1.3" />
-          </svg>
+        <button class="theme-toggle" type="button" aria-label="切换到浅色主题" title="切换到浅色主题">
+          <Icon name="sun" size={20} class="theme-sun" />
+          <Icon name="moon" size={20} class="theme-moon" />
         </button>
       </div>
     </header>
@@ -182,15 +181,15 @@ const pageTransition = {
       <div class="shell footer-inner">
         <div class="footer-brand">
           <a class="brand" href={withBase('/')} aria-label="mxt.log 首页">
-            <span class="brand-mark" aria-hidden="true"><img src={siteImages.logo.nav} alt="" width="34" height="34" loading="lazy" decoding="async" /></span>
+            <img class="brand-mark" src={siteImages.logo.mark} alt="" width="34" height="34" loading="lazy" decoding="async" />
             <BrandWordmark placement="footer" />
           </a>
           <span class="meta-text">学习笔记、项目案例与竞赛复盘 · © {new Date().getFullYear()} mxt</span>
         </div>
         <div class="footer-links">
-          <a href="https://github.com/mxt1022" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a href="mailto:mxt1022@outlook.com">Email ↗</a>
-          <a href={withBase('/rss.xml')}>RSS ↗</a>
+          <a href="https://github.com/mxt1022" target="_blank" rel="noreferrer"><Icon name="code" size={18} /> GitHub</a>
+          <a href="mailto:mxt1022@outlook.com"><Icon name="mail" size={17} /> Email</a>
+          <a href={withBase('/rss.xml')}><Icon name="rss" size={17} /> RSS</a>
           <a href={withBase('/about/')}>关于本站</a>
         </div>
       </div>
@@ -246,14 +245,59 @@ const pageTransition = {
         header?.classList.toggle('is-scrolled', window.scrollY > 12);
       };
 
+      // Single delegated cursor-sheen tracker for desktop interactive cards.
+      const GLOW_CARD_SELECTOR = '.studio-folio, .cf-panel, .track-cell';
+      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+      const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      let glowCard: HTMLElement | null = null;
+      let glowX = 0;
+      let glowY = 0;
+      let glowRaf = 0;
+
+      const clearCardGlow = () => {
+        if (glowRaf) {
+          cancelAnimationFrame(glowRaf);
+          glowRaf = 0;
+        }
+        glowCard = null;
+      };
+
+      const flushCardGlow = () => {
+        glowRaf = 0;
+        if (!glowCard || !glowCard.isConnected) return;
+        glowCard.style.setProperty('--mx', `${glowX.toFixed(1)}px`);
+        glowCard.style.setProperty('--my', `${glowY.toFixed(1)}px`);
+      };
+
+      const trackCardGlow = (event: PointerEvent) => {
+        if (event.pointerType === 'touch' || !finePointer.matches || !allowMotion.matches || !(event.target instanceof Element)) return;
+        const card = event.target.closest<HTMLElement>(GLOW_CARD_SELECTOR);
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        glowCard = card;
+        glowX = event.clientX - rect.left;
+        glowY = event.clientY - rect.top;
+        if (!glowRaf) glowRaf = requestAnimationFrame(flushCardGlow);
+      };
+
+      const syncThemeToggleState = (button: HTMLButtonElement, theme = document.documentElement.dataset.theme) => {
+        const isLight = theme === 'light';
+        const label = isLight ? '切换到深色主题' : '切换到浅色主题';
+        button.setAttribute('aria-label', label);
+        button.title = label;
+      };
+
       const setupThemeToggle = () => {
         const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
-        if (!button || button.dataset.bound === '1') return;
-        button.dataset.bound = '1';
+        if (!button) return;
+        syncThemeToggleState(button);
+        if (button.dataset.themeBound === '1') return;
+        button.dataset.themeBound = '1';
         button.addEventListener('click', () => {
           const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
           document.documentElement.dataset.theme = next;
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#eef0ea' : '#090b0c');
+          syncThemeToggleState(button, next);
           try {
             localStorage.setItem('theme', next);
           } catch {}
@@ -261,6 +305,7 @@ const pageTransition = {
       };
 
       document.addEventListener('astro:before-swap', (event) => {
+        clearCardGlow();
         event.newDocument.documentElement.setAttribute('data-js', '');
         event.newDocument.documentElement.setAttribute('data-spa-nav', '');
         event.newDocument.documentElement.removeAttribute('data-write-brand');
@@ -271,39 +316,30 @@ const pageTransition = {
         const theme = document.documentElement.dataset.theme || storedTheme;
         event.newDocument.documentElement.dataset.theme = theme;
         event.newDocument.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef0ea' : '#090b0c');
+        const nextToggle = event.newDocument.querySelector<HTMLButtonElement>('.theme-toggle');
+        if (nextToggle) syncThemeToggleState(nextToggle, theme);
       });
-
+      function revealCurrentPage() {
+        const nav = document.querySelector<HTMLElement>('.primary-nav');
+        const active = nav?.querySelector('[aria-current="page"]');
+        if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+        const bounds = nav.getBoundingClientRect();
+        const item = active.getBoundingClientRect();
+        if (item.left < bounds.left || item.right > bounds.right) {
+          nav.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2;
+        }
+      }
       window.addEventListener('scroll', syncHeaderScroll, { passive: true });
       document.addEventListener('astro:page-load', syncHeaderScroll);
+      document.addEventListener('astro:page-load', revealCurrentPage);
+      window.addEventListener('resize', revealCurrentPage);
       document.addEventListener('astro:page-load', setupThemeToggle);
       document.addEventListener('astro:page-load', setupCodeCopyButtons);
-
-      // Subtle delegated cursor sheen for desktop elevated panels
-      const SHEEN_SELECTOR = '.studio-folio, .cf-panel, .cf-profile-card';
-      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-      const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-      let sheenEl: HTMLElement | null = null;
-      let sheenX = 0;
-      let sheenY = 0;
-      let sheenRaf = 0;
-
-      const flushSheen = () => {
-        sheenRaf = 0;
-        if (!sheenEl || !sheenEl.isConnected) return;
-        sheenEl.style.setProperty('--mx', `${sheenX.toFixed(1)}px`);
-        sheenEl.style.setProperty('--my', `${sheenY.toFixed(1)}px`);
-      };
-
-      document.addEventListener('pointermove', (event) => {
-        if (!finePointer.matches || !allowMotion.matches || !(event.target instanceof Element)) return;
-        const target = event.target.closest<HTMLElement>(SHEEN_SELECTOR);
-        if (!target) return;
-        const rect = target.getBoundingClientRect();
-        sheenEl = target;
-        sheenX = event.clientX - rect.left;
-        sheenY = event.clientY - rect.top;
-        if (!sheenRaf) sheenRaf = requestAnimationFrame(flushSheen);
-      }, { passive: true });
+      document.addEventListener('pointerover', trackCardGlow, { passive: true });
+      document.addEventListener('pointermove', trackCardGlow, { passive: true });
+      allowMotion.addEventListener('change', () => {
+        if (!allowMotion.matches) clearCardGlow();
+      });
     </script>
   </body>
 </html>

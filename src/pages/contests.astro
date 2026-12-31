@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
 import AiCompetitionList from '../components/AiCompetitionList.astro';
 import CodeforcesDashboard from '../components/CodeforcesDashboard.astro';
@@ -18,6 +19,37 @@ const syncDate = new Date(codeforcesData.updated_at);
 const syncStr = Number.isNaN(syncDate.getTime())
   ? ''
   : syncDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
+const upcomingCount = upcomingContests
+  .filter((contest) => new Date(contest.start_time).getTime() > Date.now())
+  .slice(0, 8)
+  .length;
+
+const sectionAnchors = [
+  {
+    href: '#codeforces-record',
+    index: '01',
+    label: '刷题成长记录',
+    meta: `${codeforcesData.stats.solved_count} AC`,
+  },
+  {
+    href: '#ai-competitions',
+    index: '02',
+    label: 'AI 竞赛经历',
+    meta: `${aiExperiences.length} 场竞赛`,
+  },
+  {
+    href: '#algorithm-competitions',
+    index: '03',
+    label: '算法竞赛经历',
+    meta: `${algorithmExperiences.length} 条记录`,
+  },
+  {
+    href: '#upcoming-contests',
+    index: '04',
+    label: '近期 Codeforces',
+    meta: upcomingCount > 0 ? `${upcomingCount} 场近期` : '暂无排期',
+  },
+];
 ---
 
 <Layout title="竞赛经历" description="算法竞赛与 AI 竞赛的实践记录、方法总结和赛后复盘。">
@@ -30,6 +62,20 @@ const syncStr = Number.isNaN(syncDate.getTime())
         </div>
         {syncStr && <span class="meta-text">数据同步 {syncStr}</span>}
       </div>
+      <nav class="contest-jump-nav" aria-label="竞赛页板块快捷导航" data-contest-jump-nav>
+        {sectionAnchors.map((item) => (
+          <a class="contest-jump-link" href={item.href}>
+            <span class="contest-jump-top">
+              <span class="contest-jump-index">{item.index}</span>
+              <span class="contest-jump-meta">{item.meta}</span>
+            </span>
+            <span class="contest-jump-bottom">
+              <strong>{item.label}</strong>
+              <i aria-hidden="true"><Icon name="arrow-down" /></i>
+            </span>
+          </a>
+        ))}
+      </nav>
     </header>
   </div>
 
@@ -56,13 +102,13 @@ const syncStr = Number.isNaN(syncDate.getTime())
               </div>
               <span class="item-title">{entry.data.title}</span>
               <span class="meta-text">{activeStatus || entry.data.type}</span>
-              <span class="timeline-chevron" aria-hidden="true">▾</span>
+              <span class="timeline-chevron" aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
             </summary>
             <div class="timeline-detail">
               <p class="body-copy">{entry.data.description}</p>
               <div class="timeline-detail-foot">
                 <span class="meta-text">{entry.data.tags.join(' · ')}</span>
-                <a class="accent-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 ↗</a>
+                <a class="accent-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 <Icon name="arrow-right" /></a>
               </div>
             </div>
           </details>
@@ -74,7 +120,207 @@ const syncStr = Number.isNaN(syncDate.getTime())
   <UpcomingContests contests={upcomingContests} />
 </Layout>
 
+<script>
+  let cleanupContestsNav: (() => void) | undefined;
+
+  const decodeHashId = (hash: string) => {
+    if (!hash || hash === '#') return '';
+    try {
+      return decodeURIComponent(hash.slice(1));
+    } catch {
+      return hash.slice(1);
+    }
+  };
+
+  const expandTargetSection = (target: HTMLElement) => {
+    let ancestor = target.parentElement?.closest<HTMLDetailsElement>('details');
+    while (ancestor) {
+      ancestor.open = true;
+      ancestor = ancestor.parentElement?.closest<HTMLDetailsElement>('details');
+    }
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+    }
+    const sectionFold = target.querySelector<HTMLDetailsElement>(
+      ':scope > .shell > details.contest-section-fold, :scope > details.contest-section-fold',
+    );
+    if (sectionFold) {
+      sectionFold.open = true;
+    }
+  };
+
+  const syncHeaderAnchorOffset = () => {
+    const main = document.querySelector<HTMLElement>('main#content');
+    const header = document.querySelector<HTMLElement>('.site-header');
+    if (!main || !header) return;
+    const stickyTop = Number.parseFloat(getComputedStyle(header).top) || 0;
+    const offset = Math.ceil(stickyTop + header.getBoundingClientRect().height + 16);
+    main.style.setProperty('--contest-anchor-offset', `${offset}px`);
+  };
+
+  const preExpandDeepLink = () => {
+    if (!document.querySelector('[data-contest-jump-nav]')) return;
+    syncHeaderAnchorOffset();
+    const id = decodeHashId(window.location.hash);
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (target) expandTargetSection(target);
+  };
+
+  const setupContestsNavigation = () => {
+    cleanupContestsNav?.();
+    cleanupContestsNav = undefined;
+
+    const jumpNav = document.querySelector<HTMLElement>('[data-contest-jump-nav]');
+    const main = document.querySelector<HTMLElement>('main#content');
+    if (!jumpNav || !main) return;
+
+    const jumpLinks = [...jumpNav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
+    const header = document.querySelector<HTMLElement>('.site-header');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let alignFrame = 0;
+
+    const setActiveJumpLink = (id: string) => {
+      jumpLinks.forEach((link) => {
+        const matches = id !== '' && decodeHashId(link.getAttribute('href') || '') === id;
+        if (matches) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    };
+
+    const focusSection = (target: HTMLElement) => {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    };
+
+    const navigateToHash = (
+      id: string,
+      options: { smooth: boolean; pushHistory: boolean; focusTarget: boolean },
+    ) => {
+      if (!id) {
+        setActiveJumpLink('');
+        return;
+      }
+      const target = document.getElementById(id);
+      if (!target || !main.contains(target)) return;
+
+      expandTargetSection(target);
+      syncHeaderAnchorOffset();
+      setActiveJumpLink(id);
+
+      const nextHash = `#${encodeURIComponent(id)}`;
+      if (options.pushHistory && window.location.hash !== nextHash) {
+        history.pushState(history.state, '', nextHash);
+      }
+
+      const behavior: ScrollBehavior = options.smooth && !reducedMotion.matches ? 'smooth' : 'auto';
+      cancelAnimationFrame(alignFrame);
+      if (options.smooth) {
+        if (options.focusTarget) focusSection(target);
+        target.scrollIntoView({ behavior, block: 'start' });
+      } else {
+        alignFrame = requestAnimationFrame(() => {
+          alignFrame = 0;
+          syncHeaderAnchorOffset();
+          if (options.focusTarget) focusSection(target);
+          target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
+    };
+
+    const handleMainClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented
+        || event.button !== 0
+        || event.metaKey
+        || event.ctrlKey
+        || event.shiftKey
+        || event.altKey
+        || !(event.target instanceof Element)
+      ) {
+        return;
+      }
+      const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!link) return;
+      const id = decodeHashId(link.getAttribute('href') || '');
+      if (!id || id === 'content') return;
+      const target = document.getElementById(id);
+      if (!target || !main.contains(target)) return;
+
+      event.preventDefault();
+      navigateToHash(id, { smooth: true, pushHistory: true, focusTarget: true });
+    };
+
+    const handleHashChange = () => {
+      const id = decodeHashId(window.location.hash);
+      navigateToHash(id, { smooth: true, pushHistory: false, focusTarget: false });
+    };
+
+    const resizeObserver = header ? new ResizeObserver(syncHeaderAnchorOffset) : undefined;
+    if (header && resizeObserver) resizeObserver.observe(header);
+    window.addEventListener('resize', syncHeaderAnchorOffset);
+    window.addEventListener('hashchange', handleHashChange);
+    main.addEventListener('click', handleMainClick);
+
+    syncHeaderAnchorOffset();
+
+    const initialId = decodeHashId(window.location.hash);
+    if (initialId) {
+      navigateToHash(initialId, { smooth: false, pushHistory: false, focusTarget: false });
+    }
+
+    cleanupContestsNav = () => {
+      cancelAnimationFrame(alignFrame);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', syncHeaderAnchorOffset);
+      window.removeEventListener('hashchange', handleHashChange);
+      main.removeEventListener('click', handleMainClick);
+    };
+  };
+
+  document.addEventListener('astro:after-swap', preExpandDeepLink);
+  document.addEventListener('astro:page-load', setupContestsNavigation);
+  document.addEventListener('astro:before-swap', () => {
+    cleanupContestsNav?.();
+    cleanupContestsNav = undefined;
+  });
+</script>
+
 <style>
+  :global(:is(#codeforces-record, #ai-competitions, #algorithm-competitions, #upcoming-contests)) { scroll-margin-top: var(--contest-anchor-offset, 132px); }
+  .contest-jump-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
+  .contest-jump-link { display: grid; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-bg); box-shadow: var(--card-shadow); text-decoration: none; transition: transform .2s cubic-bezier(.22, 1, .36, 1), border-color .2s ease, background-color .2s ease, box-shadow .22s ease; }
+  .contest-jump-link:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 56%, var(--line)); box-shadow: var(--card-shadow-hover); }
+  .contest-jump-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .contest-jump-link[aria-current='location'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .contest-jump-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font: 500 .66rem/1.3 'DM Mono', monospace; }
+  .contest-jump-index { color: var(--accent); letter-spacing: .06em; }
+  .contest-jump-meta { color: var(--muted); white-space: nowrap; }
+  .contest-jump-bottom { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-width: 0; }
+  .contest-jump-bottom strong { min-width: 0; color: var(--text); font-size: .92rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .contest-jump-bottom i { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--muted); font-style: normal; font-size: .78rem; transition: transform .2s ease, color .2s ease; }
+  .contest-jump-link:hover .contest-jump-bottom i,
+  .contest-jump-link[aria-current='location'] .contest-jump-bottom i { color: var(--accent); transform: translateY(2px); }
+  @media (max-width: 820px) {
+    .contest-jump-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .contest-jump-nav { gap: 8px; margin-top: 22px; }
+    .contest-jump-link { padding: 10px 12px; }
+    .contest-jump-bottom strong { font-size: .86rem; }
+  }
+  @media (max-width: 420px) {
+    .contest-jump-link { padding: 10px; }
+    .contest-jump-top { font-size: .62rem; }
+    .contest-jump-bottom strong { font-size: .8rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .contest-jump-link, .contest-jump-bottom i { transition: none; }
+    .contest-jump-link:hover, .contest-jump-link:hover .contest-jump-bottom i,
+    .contest-jump-link[aria-current='location'] .contest-jump-bottom i { transform: none; }
+  }
+
+  .timeline-entry { overflow-wrap: anywhere; }
   .algo-timeline { border-top: 1px solid var(--line); }
   .timeline-entry { border-bottom: 1px solid var(--line); }
   .timeline-item {
@@ -111,7 +357,8 @@ const syncStr = Number.isNaN(syncDate.getTime())
   }
 
   @media (max-width: 960px) {
-    .timeline-item { grid-template-columns: 1fr auto; }
+    .timeline-item { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+    .timeline-chevron { grid-column: 2; grid-row: 1 / 4; }
     .timeline-detail { padding-left: 0; }
   }
 </style>

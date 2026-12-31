@@ -1,4 +1,6 @@
 ---
+import Icon from './Icon.astro';
+import { withBase } from '../utils/site';
 import type { CodeforcesData } from '../utils/contest-data';
 
 interface Props {
@@ -33,7 +35,9 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
         <div>
           <h2 class="section-title">Codeforces</h2>
           <p class="meta-text mono" style="margin:4px 0 0;">
-            {profile.handle}{profile.organization ? ` · ${profile.organization}` : ''}
+            <a class="cf-handle inline-link" href={profile.profile_url} target="_blank" rel="noreferrer">
+              <span>{profile.handle}</span> <Icon name="arrow-up-right" />
+            </a>{profile.organization ? ` · ${profile.organization}` : ''}
           </p>
         </div>
 
@@ -53,8 +57,9 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
         </div>
 
         <div class="cf-links-row">
-          <a class="inline-link" href={profile.profile_url} target="_blank" rel="noreferrer">Codeforces 主页 ↗</a>
-          <a class="inline-link" href="https://github.com/mxt1022/mxt1022.github.io/actions/workflows/update-codeforces.yml" target="_blank" rel="noreferrer">自动同步记录 ↗</a>
+          <a class="inline-link" id="cf-refresh-page" data-astro-reload href={withBase('/contests/')}><Icon name="refresh" size={14} /> 刷新页面</a>
+          <a class="inline-link" href={profile.profile_url} target="_blank" rel="noreferrer">Codeforces 主页 <Icon name="arrow-up-right" /></a>
+          <a class="inline-link" href="https://github.com/mxt1022/mxt1022.github.io/actions/workflows/update-codeforces.yml" target="_blank" rel="noreferrer">自动同步记录 <Icon name="arrow-up-right" /></a>
         </div>
       </div>
 
@@ -122,7 +127,7 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
           <div class="cf-sub-block">
             <div class="cf-sub-head">
               <h3 class="item-title">最近通过</h3>
-              <a class="accent-link" href={profile.profile_url} target="_blank" rel="noreferrer">全部记录 ↗</a>
+              <a class="accent-link" href={profile.profile_url} target="_blank" rel="noreferrer">全部记录 <Icon name="arrow-up-right" /></a>
             </div>
             <ol class="cf-solve-list">
               {recent.length === 0 && <li class="meta-text" style="padding:18px 0;">暂无可展示的 AC 记录。</li>}
@@ -401,6 +406,8 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
   }
   .cf-kv-row span { color: var(--muted); }
   .cf-kv-row strong { color: var(--text); font-weight: 700; }
+  .cf-handle { max-width: 100%; overflow-wrap: anywhere; }
+  .cf-handle span, .cf-stats-col, .cf-main-col { min-width: 0; }
   .cf-links-row { display: flex; flex-wrap: wrap; gap: 18px; }
 
   .cf-main-col { display: grid; gap: 28px; min-width: 0; }
@@ -413,6 +420,16 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
     border-radius: 14px;
     background: var(--surface);
     box-shadow: var(--shadow-elevated);
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .cf-chart-panel:hover::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(280px circle at var(--mx, 80%) var(--my, 20%), rgb(var(--key-light) / 0.08), transparent 72%);
+    }
   }
   :global(:root[data-theme='light']) .cf-chart-panel {
     background:
@@ -534,7 +551,7 @@ const chartHistory = history.map(({ contest_name, rank, new_rating, delta, updat
   .cf-problem-rating { font-size: var(--text-sm); color: var(--muted); }
 
   @media (max-width: 960px) {
-    .cf-overview, .cf-sub-grid { grid-template-columns: 1fr; }
+    .cf-overview, .cf-sub-grid { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 680px) {
     .cf-dist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

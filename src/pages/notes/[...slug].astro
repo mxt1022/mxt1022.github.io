@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import PostCard from '../../components/PostCard.astro';
@@ -18,6 +19,9 @@ const { Content, headings } = await render(note);
 const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
 const readingMinutes = getReadingMinutes(note.body);
 const activeStatus = getActiveContentStatus(note.data.status);
+const publishedDateText = formatDate(note.data.date);
+const updatedDateText = note.data.updated ? formatDate(note.data.updated) : null;
+const hasDistinctUpdatedDate = Boolean(updatedDateText && updatedDateText !== publishedDateText);
 const allNotes = await getCollection('notes', ({ data }) => !data.draft);
 const related = allNotes
   .filter((entry) => entry.id !== note.id)
@@ -68,14 +72,16 @@ const noteBreadcrumbs = createBreadcrumbSchema([
   <div class="reading-progress" aria-hidden="true"><i id="reading-progress-bar"></i></div>
   <header class="article-header">
     <div class="narrow">
-      <a class="back-link" href={withBase('/notes/')}>← 返回学习记录</a>
+      <a class="back-link" href={withBase('/notes/')}><Icon name="arrow-left" /> 返回学习记录</a>
       <h1>{note.data.title}</h1>
       <p>{note.data.description}</p>
       <div class="article-meta">
         <span>{note.data.category}</span>
         <a href={withBase(`/notes/?series=${encodeURIComponent(note.data.series)}`)}>{note.data.series}</a>
-        <time datetime={note.data.date.toISOString()}>{formatDate(note.data.date)}</time>
-        {note.data.updated && <span>更新于 {formatDate(note.data.updated)}</span>}
+        <time datetime={note.data.date.toISOString()}>{publishedDateText}</time>
+        {hasDistinctUpdatedDate && note.data.updated && (
+          <span>更新于 <time datetime={note.data.updated.toISOString()}>{updatedDateText}</time></span>
+        )}
         <span>约 {readingMinutes} 分钟阅读</span>
         {activeStatus && (
           <span class:list={['state-indicator', { 'is-warm': activeStatus === '持续记录' || activeStatus === '进行中', 'is-muted': activeStatus === '编写中' }]}>
@@ -91,7 +97,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
           <div>
             <strong>本页只整理可复用的方法与知识。</strong>
           </div>
-          <a class="accent-link" href={withBase(`/contests/${note.data.relatedExperience}/`)}>查看对应的提交、分数与竞赛复盘 →</a>
+          <a class="accent-link" href={withBase(`/contests/${note.data.relatedExperience}/`)}>查看对应的提交、分数与竞赛复盘 <Icon name="arrow-right" /></a>
         </aside>
       )}
     </div>
@@ -121,6 +127,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
             <span data-toc-current></span>
             <svg viewBox="0 0 40 6" aria-hidden="true"><use href="#toc-pencil-stroke" /></svg>
           </span>
+          <Icon name="chevron-down" class="toc-chevron" size={16} />
         </summary>
         <nav aria-label="文章目录" data-article-toc>
           {toc.map((heading) => (
@@ -154,6 +161,7 @@ const noteBreadcrumbs = createBreadcrumbSchema([
               tags={entry.data.tags}
               label={entry.data.series}
               href={`/notes/${entry.id}/`}
+              status={entry.data.status}
               readingMinutes={getReadingMinutes(entry.body)}
             />
           ))}

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2=".28" y2="1">
+      <stop stop-color="#333e34"/>
+      <stop offset=".52" stop-color="#131b19"/>
+      <stop offset="1" stop-color="#080d0d"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".8" y1="0" x2=".25" y2="1">
+      <stop stop-color="#e6f6c8" stop-opacity=".65"/>
+      <stop offset=".5" stop-color="#9fbc83" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#b9ff7c" stop-opacity=".35"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1=".85" x2="1" y2=".15">
+      <stop stop-color="#94e76e"/>
+      <stop offset=".62" stop-color="#c7f36b"/>
+      <stop offset="1" stop-color="#edffac"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="#bdff57" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#bdff57" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#case)"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <g fill="#d3f697">
+    <circle cx="13" cy="14" r="2.8"/>
+    <circle cx="22" cy="14" r="2.8" opacity=".75"/>
+    <circle cx="31" cy="14" r="2.8" opacity=".5"/>
+  </g>
+  <path fill="url(#reflection)" d="M11 47 25 33 34 40 53 19V55H11Z"/>
+  <path fill="none" stroke="url(#ink)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"
+    d="M11 47 25 33 34 40 53 19M40 19H53V32"/>
+</svg>

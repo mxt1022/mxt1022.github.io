@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
 import TechStackOrbit from '../components/TechStackOrbit.astro';
 import Layout from '../layouts/Layout.astro';
@@ -106,9 +107,9 @@ const personSchema = {
         <p class="profile-role-line">Engineer · Algorithms · Artificial Intelligence</p>
         <p class="body-copy">初入职场的一名点点点工程师，关注程序设计、机器学习竞赛、Agent 开发与前沿工具实践。这个页面集中展示我的学习主线、常用技术栈、项目实践、竞赛经历与近期输出。</p>
         <div class="profile-actions">
-          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">访问 GitHub ↗</a>
-          <a class="inline-link" href={withBase('/contests/')}>查看竞赛记录 →</a>
-          <a class="inline-link" href="mailto:mxt1022@outlook.com">Email ↗</a>
+          <a class="button primary" href="https://github.com/mxt1022" target="_blank" rel="noreferrer">访问 GitHub <Icon name="arrow-up-right" /></a>
+          <a class="inline-link" href={withBase('/contests/')}>查看竞赛记录 <Icon name="arrow-right" /></a>
+          <a class="inline-link" href="mailto:mxt1022@outlook.com">Email <Icon name="arrow-up-right" /></a>
         </div>
         <div class="profile-summary-bar" aria-label="个人主页内容统计">
           <span><strong>{notes.length}</strong> 篇学习记录</span>
@@ -176,7 +177,7 @@ const personSchema = {
           <article class="editorial-entry">
             <div class="entry-meta-row">
               <span class:list={{ 'entry-meta-accent': index === 0 }}>{item.label}</span>
-              <a class="accent-link" href={withBase('/contests/')}>查看竞赛页 →</a>
+              <a class="accent-link" href={withBase('/contests/')}>查看竞赛页 <Icon name="arrow-right" /></a>
             </div>
             <h3 class="entry-link-title">
               <a href={withBase('/contests/')}>{item.title}</a>
@@ -196,7 +197,7 @@ const personSchema = {
         <div>
           <div class="profile-sub-head">
             <h3 class="item-title">学习记录</h3>
-            <a class="accent-link" href={withBase('/notes/')}>全部 →</a>
+            <a class="accent-link" href={withBase('/notes/')}>全部 <Icon name="arrow-right" /></a>
           </div>
           <div class="editorial-list">
             {recentNoteOutputs.map((entry) => (
@@ -217,7 +218,7 @@ const personSchema = {
         <div>
           <div class="profile-sub-head">
             <h3 class="item-title">竞赛复盘</h3>
-            <a class="accent-link" href={withBase('/contests/')}>全部 →</a>
+            <a class="accent-link" href={withBase('/contests/')}>全部 <Icon name="arrow-right" /></a>
           </div>
           <div class="editorial-list">
             {recentExperienceOutputs.map((entry) => {
@@ -248,7 +249,7 @@ const personSchema = {
         <p class="body-copy">欢迎一起交流算法、人工智能与有趣的工程项目；关于本站的结构与建站技术栈，可以前往「关于本站」。</p>
         <div class="profile-actions">
           <a class="button primary" href="mailto:mxt1022@outlook.com">mxt1022@outlook.com</a>
-          <a class="inline-link" href={withBase('/about/')}>了解关于本站 →</a>
+          <a class="inline-link" href={withBase('/about/')}>了解关于本站 <Icon name="arrow-right" /></a>
         </div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../utils/site';
 ---
@@ -9,8 +10,8 @@ import { withBase } from '../utils/site';
       <h1 class="display-title">这条路径还没有记录。</h1>
       <p class="body-copy">可能是链接已经移动，也可能是这篇笔记还在整理中。</p>
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:22px; margin-top:8px;">
-        <a class="button primary" href={withBase('/')}>返回首页 →</a>
-        <a class="inline-link" href={withBase('/notes/')}>浏览学习记录 →</a>
+        <a class="button primary" href={withBase('/')}>返回首页 <Icon name="arrow-right" /></a>
+        <a class="inline-link" href={withBase('/notes/')}>浏览学习记录 <Icon name="arrow-right" /></a>
       </div>
     </div>
   </section>

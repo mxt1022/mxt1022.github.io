@@ -17,7 +17,11 @@ const activeCount = projects.filter((project) => project.data.status === '持续
           <h1 class="page-title">项目案例</h1>
           <p class="body-copy">不只展示技术栈，也记录项目为什么开始、如何实现、遇到了什么问题，以及下一步准备怎样改进。</p>
         </div>
-        <span class="meta-text">{projects.length} 个案例 · {activeCount} 项持续推进 · {stackCount} 项技术</span>
+        <div class="meta-text project-overview" aria-label="项目统计">
+          <span>{projects.length} 个案例</span>
+          <span>{activeCount} 项持续推进</span>
+          <span>{stackCount} 项技术</span>
+        </div>
       </div>
     </header>
 
@@ -28,6 +32,12 @@ const activeCount = projects.filter((project) => project.data.status === '持续
   </div>
 
   <style>
+    .project-overview { display: flex; gap: 12px; flex-wrap: wrap; }
+    .project-overview span + span { border-left: 1px solid var(--line-strong); padding-left: 12px; }
+    @media (max-width: 680px) {
+      .project-overview { justify-content: space-between; gap: 4px; }
+      .page-header-band { padding-block: 20px; }
+    }
     .projects-list {
       border-top: 1px solid var(--line-strong);
       padding-bottom: 72px;

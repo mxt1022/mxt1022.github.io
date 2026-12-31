@@ -1,30 +1,53 @@
 ---
+import Icon from './Icon.astro';
 import type { CollectionEntry } from 'astro:content';
 import CompetitionProgress from './CompetitionProgress.astro';
 import { formatDate, withBase } from '../utils/site';
+import { getActiveContentStatus } from '../utils/content-status';
 
 interface Props {
   experiences: CollectionEntry<'experiences'>[];
 }
 
 const { experiences } = Astro.props;
+const trackedExperiences = experiences.filter((entry) => entry.data.progress);
+const practiceCount = experiences.length - trackedExperiences.length;
+const demoCount = experiences.filter((entry) => entry.data.progress?.demo).length;
+const submissionCount = trackedExperiences.reduce(
+  (total, entry) => total + (entry.data.progress?.submissions.length ?? 0),
+  0,
+);
+const platformCount = new Set(experiences.map((entry) => entry.data.platform)).size;
+const filterOptions = [
+  { value: 'all', label: '全部', count: experiences.length },
+  { value: 'tracked', label: '有提交记录', count: trackedExperiences.length },
+  { value: 'practice', label: '实践记录', count: practiceCount },
+  { value: 'demo', label: '示例数据', count: demoCount },
+];
 ---
 
 <section class="band" id="ai-competitions" aria-label="AI 竞赛与实验时间轴">
   <div class="shell">
     <div class="band-head">
       <h2>AI 竞赛与实验时间轴</h2>
-      <p>展开任意赛事即可查看每次提交的精确时间、策略改动与线上指标走势。</p>
+      <p>共 {platformCount} 个平台、{submissionCount} 次提交与实验。展开任意赛事即可查看每次提交的精确时间、策略改动与线上指标走势。</p>
     </div>
 
     <div class="ai-toolbar">
-      <div class="segmented" role="tablist" aria-label="筛选 AI 竞赛经历">
-        <button type="button" role="tab" aria-selected="true" class="active" data-ai-filter="all">全部</button>
-        <button type="button" role="tab" aria-selected="false" data-ai-filter="tracked">有提交记录</button>
-        <button type="button" role="tab" aria-selected="false" data-ai-filter="practice">实践记录</button>
-        <button type="button" role="tab" aria-selected="false" data-ai-filter="demo">示例数据</button>
+      <div class="segmented ai-filter-group" role="group" aria-label="筛选 AI 竞赛经历">
+        {filterOptions.map((option) => (
+          <button
+            class:list={['ai-filter-button', { active: option.value === 'all' }]}
+            type="button"
+            data-ai-filter={option.value}
+            aria-pressed={option.value === 'all' ? 'true' : 'false'}
+          >
+            <span>{option.label}</span>
+            <span class="tab-n" aria-hidden="true">{option.count}</span>
+          </button>
+        ))}
       </div>
-      <span class="meta-text" id="ai-filter-count">{experiences.length} 场竞赛</span>
+      <span class="meta-text" id="ai-filter-count" aria-live="polite">{experiences.length} 场竞赛</span>
     </div>
 
     <div class="contest-accordion">
@@ -39,7 +62,8 @@ const { experiences } = Astro.props;
               ? Math.min(...submissions.map((s) => s.score))
               : Math.max(...submissions.map((s) => s.score)))
           : null;
-        const dec = progress ? Math.min(2, progress.precision) : 2;
+        const dec = progress?.precision ?? 2;
+        const activeStatus = getActiveContentStatus(entry.data.status);
         const deltaLabel = progress && firstScore !== null && bestScore !== null
           ? `${progress.metric} ${firstScore.toFixed(dec)} → ${bestScore.toFixed(dec)}${progress.scoreSuffix}`
           : entry.data.status || '实践记录';
@@ -58,10 +82,12 @@ const { experiences } = Astro.props;
               </div>
               <span class="item-title">{entry.data.title}</span>
               <span class="contest-delta">{deltaLabel}</span>
-              <span class="accordion-chevron" aria-hidden="true">▾</span>
+              <span class="accordion-chevron" aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
             </summary>
 
             <div class="contest-body">
+              <p class="body-copy">{entry.data.description}</p>
+              <span class="meta-text">{[activeStatus, ...entry.data.tags].filter(Boolean).join(' · ')}</span>
               {progress ? (
                 <CompetitionProgress
                   title={entry.data.title}
@@ -72,8 +98,7 @@ const { experiences } = Astro.props;
                 />
               ) : (
                 <div class="ai-practice-note">
-                  <p class="body-copy">{entry.data.description}</p>
-                  <a class="accent-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 ↗</a>
+                  <a class="accent-link" href={withBase(`/contests/${entry.id}/`)}>阅读完整复盘 <Icon name="arrow-right" /></a>
                 </div>
               )}
             </div>
@@ -90,6 +115,7 @@ const { experiences } = Astro.props;
 
   const setupAiCompetitionFilters = () => {
     stopAiMotion?.();
+    const filterGroup = document.querySelector<HTMLElement>('.ai-filter-group');
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-ai-filter]')];
     const entries = [...document.querySelectorAll<HTMLDetailsElement>('.ai-experience[data-ai-kind]')];
     const count = document.querySelector<HTMLElement>('#ai-filter-count');
@@ -97,49 +123,91 @@ const { experiences } = Astro.props;
     if (!buttons.length) return;
 
     let fades: Animation[] = [];
+    let activeFilter = buttons.find((button) => button.classList.contains('active'))?.dataset.aiFilter || 'all';
     const motion = matchMedia('(prefers-reduced-motion: no-preference)');
     const cancelFades = () => {
       for (const fade of fades) fade.cancel();
       fades = [];
     };
+
+    const applyFilter = (targetButton: HTMLButtonElement, animate = true) => {
+      const filter = targetButton.dataset.aiFilter || 'all';
+      const filterChanged = filter !== activeFilter;
+      activeFilter = filter;
+      const visible: HTMLDetailsElement[] = [];
+      let resultsChanged = false;
+
+      cancelFades();
+
+      buttons.forEach((item) => {
+        const isActive = item === targetButton;
+        item.classList.toggle('active', isActive);
+        item.setAttribute('aria-pressed', String(isActive));
+      });
+
+      entries.forEach((entry) => {
+        const show = filter === 'all'
+          || (filter === 'demo' ? entry.dataset.aiDemo === 'true' : entry.dataset.aiKind === filter);
+        if (entry.hidden !== !show) {
+          entry.hidden = !show;
+          resultsChanged = true;
+        }
+        if (show) visible.push(entry);
+      });
+
+      if (count) {
+        count.textContent = filter === 'all'
+          ? `共 ${visible.length} 条记录`
+          : `显示 ${visible.length} / ${entries.length} 条记录`;
+      }
+      if (empty) empty.hidden = visible.length > 0;
+      if (animate && filterChanged && resultsChanged && motion.matches) {
+        fades = visible.map((entry) => entry.animate(
+          [{ opacity: .65 }, { opacity: 1 }],
+          { duration: 150, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+        ));
+      }
+    };
+
+    const handleGroupKeydown = (event: KeyboardEvent) => {
+      const current = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('[data-ai-filter]')
+        : null;
+      if (!current) return;
+      const index = buttons.indexOf(current);
+      if (index === -1) return;
+
+      let nextIndex = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        nextIndex = (index + 1) % buttons.length;
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        nextIndex = (index - 1 + buttons.length) % buttons.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = buttons.length - 1;
+      }
+      if (nextIndex === -1) return;
+
+      event.preventDefault();
+      buttons[nextIndex].focus();
+    };
+
     motion.addEventListener('change', cancelFades);
+    filterGroup?.addEventListener('keydown', handleGroupKeydown);
     stopAiMotion = () => {
       cancelFades();
       motion.removeEventListener('change', cancelFades);
+      filterGroup?.removeEventListener('keydown', handleGroupKeydown);
       stopAiMotion = undefined;
     };
 
     buttons.forEach((button) => {
-      button.onclick = () => {
-        const filter = button.dataset.aiFilter || 'all';
-        const visible: HTMLDetailsElement[] = [];
-        let resultsChanged = false;
-        cancelFades();
-
-        buttons.forEach((item) => {
-          const active = item === button;
-          item.classList.toggle('active', active);
-          item.setAttribute('aria-selected', String(active));
-        });
-        entries.forEach((entry) => {
-          const show = filter === 'all'
-            || (filter === 'demo' ? entry.dataset.aiDemo === 'true' : entry.dataset.aiKind === filter);
-          if (entry.hidden !== !show) {
-            entry.hidden = !show;
-            resultsChanged = true;
-          }
-          if (show) visible.push(entry);
-        });
-        if (count) count.textContent = `${visible.length} 场竞赛`;
-        if (empty) empty.hidden = visible.length > 0;
-        if (resultsChanged && motion.matches) {
-          fades = visible.map((entry) => entry.animate(
-            [{ opacity: 0.65 }, { opacity: 1 }],
-            { duration: 150, easing: 'cubic-bezier(.22, 1, .36, 1)' },
-          ));
-        }
-      };
+      button.onclick = () => applyFilter(button, true);
     });
+
+    const initialButton = buttons.find((button) => button.dataset.aiFilter === activeFilter) ?? buttons[0];
+    if (initialButton) applyFilter(initialButton, false);
   };
 
   document.addEventListener('astro:page-load', setupAiCompetitionFilters);
@@ -155,7 +223,7 @@ const { experiences } = Astro.props;
     gap: 12px 20px;
     margin-bottom: 20px;
   }
-  .contest-accordion { border-top: 1px solid var(--line); }
+  .contest-accordion { overflow-wrap: anywhere; border-top: 1px solid var(--line); }
   .contest-accordion details { border-bottom: 1px solid var(--line); }
   .contest-accordion details[hidden] { display: none; }
   .contest-accordion summary {
@@ -208,7 +276,8 @@ const { experiences } = Astro.props;
   }
 
   @media (max-width: 960px) {
-    .contest-accordion summary { grid-template-columns: 1fr auto; }
+    .contest-accordion summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+    .accordion-chevron { grid-column: 2; grid-row: 1 / 4; }
     .contest-delta { text-align: left; }
     .contest-body { padding-left: 0; }
   }

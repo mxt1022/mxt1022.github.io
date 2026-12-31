@@ -1,4 +1,5 @@
 ---
+import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import HeroSignature from '../components/HeroSignature.astro';
@@ -24,11 +25,73 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     const best = progress.goal === 'lower'
       ? Math.min(...sorted.map((s) => s.score))
       : Math.max(...sorted.map((s) => s.score));
-    const decimals = Math.min(2, progress.precision);
+    const decimals = progress.precision;
     return `${progress.metric} ${first.toFixed(decimals)} → ${best.toFixed(decimals)}${progress.scoreSuffix}`;
   }
   return entry.data.title;
 };
+
+const noteCategories = new Set<string>(notes.map((note) => note.data.category));
+const noteTags = new Set<string>(notes.flatMap((note) => note.data.tags));
+
+type TrackConfig = {
+  title: string;
+  description: string;
+  focus: string;
+  category?: string;
+  tag?: string;
+  fallbackCategory?: string;
+};
+
+const trackConfigs: TrackConfig[] = [
+  {
+    title: '算法与数据结构',
+    description: '题型归纳、复杂度分析、解题模板与 Codeforces 赛后补题复盘。',
+    focus: 'C++ · STL · 算法训练',
+    category: '算法',
+  },
+  {
+    title: '机器学习',
+    description: '从任务定义、交叉验证与特征工程到竞赛模型评估的完整工作流。',
+    focus: 'Python · scikit-learn · 表格竞赛',
+    tag: '机器学习',
+    fallbackCategory: '人工智能',
+  },
+  {
+    title: '深度学习',
+    description: '神经网络结构、训练流程、多模态语音与具身大模型训练实践。',
+    focus: 'PyTorch · TensorFlow · 视觉与语音',
+    tag: '深度学习',
+    fallbackCategory: '人工智能',
+  },
+  {
+    title: '计算机基础',
+    description: '通过 CS61A、系统编程与 Agent 开发框架笔记夯实工程底层能力。',
+    focus: 'CS61A · Linux · Agent',
+    category: '计算机基础',
+  },
+];
+
+const learningTracks = trackConfigs.map((track) => {
+  const params = new URLSearchParams();
+  let matchingNotes = notes;
+  if (track.category && noteCategories.has(track.category)) {
+    params.set('category', track.category);
+    matchingNotes = matchingNotes.filter((note) => note.data.category === track.category);
+  } else if (track.tag && noteTags.has(track.tag)) {
+    params.set('tag', track.tag);
+    matchingNotes = matchingNotes.filter((note) => note.data.tags.includes(track.tag!));
+  } else if (track.fallbackCategory && noteCategories.has(track.fallbackCategory)) {
+    params.set('category', track.fallbackCategory);
+    matchingNotes = matchingNotes.filter((note) => note.data.category === track.fallbackCategory);
+  }
+  const query = params.toString();
+  return {
+    ...track,
+    count: matchingNotes.length,
+    href: query ? `/notes/?${query}` : '/notes/',
+  };
+});
 ---
 
 <Layout>
@@ -42,13 +105,14 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
           <div class="masthead-lead-foot">
             <p class="body-copy">记录计算机科学、算法与人工智能的学习过程，沉淀比赛思路、实验结果与赛后复盘。</p>
             <div class="masthead-actions">
-              <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <span aria-hidden="true">→</span></a>
-              <a class="inline-link" href={withBase('/contests/')}>查看竞赛经历 →</a>
+              <a class="button primary" href={withBase('/notes/')}>浏览学习记录 <Icon name="arrow-right" /></a>
+              <a class="inline-link" href={withBase('/contests/')}>查看竞赛经历 <Icon name="arrow-right" /></a>
             </div>
           </div>
         </div>
 
         <aside class="studio-folio" aria-label="站点近况与签名">
+          <div class="folio-bar mono" aria-hidden="true">~/mxt.log</div>
           <div class="folio-rows">
             <div class="folio-row">
               <span class="folio-row-label">当前主线</span>
@@ -71,18 +135,21 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
               <span class="folio-row-val">{notes.length} 篇记录 · {experiences.length} 篇复盘 · {projects.length} 个项目</span>
             </div>
           </div>
-          <HeroSignature />
+          <div class="folio-foot">
+            <HeroSignature />
+            <a class="inline-link" href="#recent-output">最近更新 <Icon name="arrow-down" /></a>
+          </div>
         </aside>
       </div>
     </div>
   </section>
 
-  <section class="front-dispatch" aria-label="最近写下的内容">
+  <section class="front-dispatch" id="recent-output" aria-label="最近写下的内容">
     <div class="shell dispatch-grid">
       <section aria-labelledby="recent-notes-title">
         <div class="dispatch-col-head">
           <h2 id="recent-notes-title" class="section-title">学习记录</h2>
-          <a class="accent-link" href={withBase('/notes/')}>全部 {notes.length} 篇 →</a>
+          <a class="accent-link" href={withBase('/notes/')}>全部 {notes.length} 篇 <Icon name="arrow-right" /></a>
         </div>
         <div class="editorial-list">
           {recentNotes.map((note, index) => (
@@ -92,6 +159,7 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
               date={contentDate(note)}
               tags={note.data.tags}
               label={note.data.category}
+              status={note.data.status}
               href={`/notes/${note.id}/`}
               featured={index === 0}
               headingLevel={3}
@@ -104,7 +172,7 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
       <section aria-labelledby="recent-contests-title">
         <div class="dispatch-col-head">
           <h2 id="recent-contests-title" class="section-title">竞赛复盘</h2>
-          <a class="accent-link" href={withBase('/contests/')}>全部 {experiences.length} 篇 →</a>
+          <a class="accent-link" href={withBase('/contests/')}>全部 {experiences.length} 篇 <Icon name="arrow-right" /></a>
         </div>
         <div class="editorial-list">
           {recentExperiences.map((entry, index) => {
@@ -116,7 +184,7 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
               const best = p.goal === 'lower'
                 ? Math.min(...sorted.map((s) => s.score))
                 : Math.max(...sorted.map((s) => s.score));
-              const dec = Math.min(2, p.precision);
+              const dec = p.precision;
               metricTag = `${entry.data.type} · ${p.metric} ${first.toFixed(dec)} → ${best.toFixed(dec)}${p.scoreSuffix}`;
             }
             return (
@@ -145,26 +213,14 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
         <p>按长期主线组织知识，让每一次推导、实验和复盘都能在后续实践中互相连接。</p>
       </div>
       <div class="tracks-ledger">
-        <article class="track-cell">
-          <h3 class="item-title">算法与数据结构</h3>
-          <p>题型归纳、复杂度分析、解题模板与 Codeforces 赛后补题复盘。</p>
-          <span class="track-focus">C++ · STL · 算法训练</span>
-        </article>
-        <article class="track-cell">
-          <h3 class="item-title">机器学习</h3>
-          <p>从任务定义、交叉验证与特征工程到竞赛模型评估的完整工作流。</p>
-          <span class="track-focus">Python · scikit-learn · 表格竞赛</span>
-        </article>
-        <article class="track-cell">
-          <h3 class="item-title">深度学习</h3>
-          <p>神经网络结构、训练流程、多模态语音与具身大模型训练实践。</p>
-          <span class="track-focus">PyTorch · TensorFlow · 视觉与语音</span>
-        </article>
-        <article class="track-cell">
-          <h3 class="item-title">计算机基础</h3>
-          <p>通过 CS61A、系统编程与 Agent 开发框架笔记夯实工程底层能力。</p>
-          <span class="track-focus">CS61A · Linux · Agent</span>
-        </article>
+        {learningTracks.map((track) => (
+          <a class="track-cell" href={withBase(track.href)}>
+            <h3 class="item-title">{track.title}</h3>
+            <p>{track.description}</p>
+            <span class="track-focus">{track.focus}</span>
+            <span class="accent-link">{track.count} 篇记录 <Icon name="arrow-right" /></span>
+          </a>
+        ))}
       </div>
     </div>
   </section>
@@ -173,8 +229,8 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     <div class="shell closing-grid">
       <h2 class="page-title">日拱一卒，让每次输入都有输出。</h2>
       <div class="closing-actions">
-        <a class="button primary" href={withBase('/projects/')}>浏览项目案例 <span aria-hidden="true">→</span></a>
-        <a class="inline-link" href="https://github.com/mxt1022/algorithmcode" target="_blank" rel="noreferrer">算法代码库 ↗</a>
+        <a class="button primary" href={withBase('/projects/')}>浏览项目案例 <Icon name="arrow-right" /></a>
+        <a class="inline-link" href="https://github.com/mxt1022/algorithmcode" target="_blank" rel="noreferrer">算法代码库 <Icon name="arrow-up-right" /></a>
       </div>
     </div>
   </section>
@@ -222,7 +278,7 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     background:
       radial-gradient(ellipse 80% 70% at 96% 0%, rgb(var(--key-light) / 0.08), transparent 68%),
       var(--surface);
-    box-shadow: inset 0 1px 0 var(--rim-top), var(--shadow-elevated);
+    box-shadow: var(--card-shadow);
   }
   .studio-folio::after {
     content: '';
@@ -234,7 +290,9 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     pointer-events: none;
     transition: opacity 240ms var(--ease-out);
   }
-  .studio-folio:hover::after { opacity: 1; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .studio-folio:hover::after { opacity: 1; }
+  }
   :global(:root[data-theme='light']) .studio-folio {
     background:
       radial-gradient(ellipse 84% 72% at 94% -4%, rgb(255 244 206 / 0.72), transparent 62%),
@@ -251,6 +309,9 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     background: radial-gradient(300px circle at var(--mx, 80%) var(--my, 20%), rgb(96 146 28 / 0.12), rgb(255 242 204 / 0.22) 45%, transparent 72%);
   }
 
+  .folio-bar, .folio-foot { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm); }
+  .folio-bar::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+  .folio-foot .inline-link { flex: none; }
   .folio-rows { display: grid; }
   .folio-row {
     display: grid;
@@ -273,9 +334,10 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
     transition: color 180ms var(--ease-out);
   }
   a.folio-row:hover .folio-row-val { color: var(--accent); }
-  .folio-row-accent { color: var(--accent); }
+  .folio-row-accent { color: var(--accent); overflow-wrap: anywhere; white-space: normal; }
 
   .front-dispatch {
+    scroll-margin-top: 84px;
     padding: clamp(32px, 4vw, 48px) 0 clamp(60px, 7vw, 88px);
     border-top: 1px solid var(--line-strong);
   }
@@ -295,5 +357,19 @@ const getContestSummaryLine = (entry: (typeof experiences)[number] | undefined) 
 
   @media (max-width: 960px) {
     .masthead-top, .dispatch-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .home-masthead { padding: 18px 0; }
+    .masthead-top { gap: 16px; }
+    .masthead-lead-col, .masthead-lead-foot { gap: 12px; }
+    .masthead-lead-foot { padding-top: 12px; }
+    .masthead-lead-foot .body-copy { line-height: 1.55; }
+    .masthead-actions { gap: 12px; }
+    .studio-folio { padding: 12px 14px; gap: 8px; }
+    .folio-row { grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 4px 0; }
+    .front-dispatch { padding-top: 16px; scroll-margin-top: 130px; }
+    .dispatch-col-head { padding-bottom: 8px; }
+    .editorial-list :global(.editorial-entry.is-lead) { padding-block: 14px 18px; gap: 6px; }
+    .editorial-list :global(.editorial-entry.is-lead)::before { top: 14px; bottom: 18px; }
   }
 </style>

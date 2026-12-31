@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import { formatDate, withBase } from '../utils/site';
 import { getActiveContentStatus } from '../utils/content-status';
 
@@ -29,11 +30,22 @@ const {
 } = Astro.props;
 const Heading = headingLevel === 4 ? 'h4' : 'h3';
 const activeStatus = getActiveContentStatus(status);
-const metaText = readingMinutes
-  ? `${label} · 约 ${readingMinutes} 分钟阅读`
-  : activeStatus
-    ? `${label} · ${activeStatus}`
-    : label;
+const metaText = [label, activeStatus, readingMinutes && `约 ${readingMinutes} 分钟阅读`].filter(Boolean).join(' · ');
+const labelTokens = new Set(
+  label
+    .split(/[·/•|]+/)
+    .map((part) => part.trim().toLocaleLowerCase('zh-CN'))
+    .filter(Boolean),
+);
+const seenTags = new Set<string>();
+const visibleTags = tags
+  .filter((tag) => {
+    const normalized = tag.trim().toLocaleLowerCase('zh-CN');
+    if (!normalized || seenTags.has(normalized) || labelTokens.has(normalized)) return false;
+    seenTags.add(normalized);
+    return true;
+  })
+  .slice(0, 4);
 ---
 
 <article class:list={['editorial-entry', { 'is-lead': featured }]}>
@@ -42,10 +54,10 @@ const metaText = readingMinutes
     <time datetime={date.toISOString()}>{formatDate(date)}</time>
   </div>
   <Heading class="entry-link-title">
-    <a href={withBase(href)}>{title}</a>
+    <a href={withBase(href)}>{title} <Icon name="arrow-right" /></a>
   </Heading>
   <p class="body-copy">{description}</p>
-  {featured && tags.length > 0 && (
-    <span class="entry-tags-inline">{tags.slice(0, 4).join(' · ')}</span>
+  {featured && visibleTags.length > 0 && (
+    <span class="entry-tags-inline">{visibleTags.join(' · ')}</span>
   )}
 </article>

@@ -1,18 +1,20 @@
 ---
+import Icon from './Icon.astro';
 import type { UpcomingContest } from '../utils/contest-data';
 
 interface Props {
   contests: UpcomingContest[];
+  id?: string;
 }
 
-const { contests } = Astro.props;
+const { contests, id = 'upcoming-contests' } = Astro.props;
 const upcoming = contests
   .filter((contest) => new Date(contest.start_time).getTime() > Date.now())
   .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
   .slice(0, 8);
 ---
 
-<section class="band" aria-label="近期关注赛事">
+<section class="band" id={id} aria-label="近期关注赛事">
   <div class="shell">
     <div class="band-head">
       <h2>近期关注赛事</h2>
@@ -38,7 +40,7 @@ const upcoming = contests
               <time datetime={start.toISOString()}>{dateStr} {timeStr}</time>
             </div>
             <h3 class="entry-link-title">
-              <a href={contest.url} target="_blank" rel="noreferrer">{contest.name} ↗</a>
+              <a href={contest.url} target="_blank" rel="noreferrer">{contest.name} <Icon name="arrow-up-right" /></a>
             </h3>
           </article>
         );

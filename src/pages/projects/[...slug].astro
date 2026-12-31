@@ -1,4 +1,5 @@
 ---
+import Icon from '../../components/Icon.astro';
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import { formatDate, withBase } from '../../utils/site';
@@ -49,7 +50,7 @@ const projectBreadcrumbs = createBreadcrumbSchema([
 >
   <header class="article-header">
     <div class="shell">
-      <a class="back-link" href={withBase('/projects/')}>← 返回项目案例</a>
+      <a class="back-link" href={withBase('/projects/')}><Icon name="arrow-left" /> 返回项目案例</a>
       <div class="project-hero-row">
         <h1>{project.data.title}</h1>
         <span class:list={['state-indicator', { 'is-warm': isExperiment }]}>
@@ -71,7 +72,7 @@ const projectBreadcrumbs = createBreadcrumbSchema([
               target={link.href.startsWith('http') ? '_blank' : undefined}
               rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
             >
-              {link.label}{link.href.startsWith('http') ? ' ↗' : ' →'}
+              {link.label} <Icon name={link.href.startsWith('http') ? 'arrow-up-right' : 'arrow-right'} />
             </a>
           ))}
         </div>

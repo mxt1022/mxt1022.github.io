@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import type { CollectionEntry } from 'astro:content';
 import { formatDate, withBase } from '../utils/site';
 
@@ -40,9 +41,9 @@ const primaryExternal = project.data.links.find((l) => l.href.startsWith('http')
       <dd><time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time></dd>
     </div>
     <div class="project-spec-action">
-      <a class="accent-link" href={withBase(`/projects/${project.id}/`)}>查看案例详情 →</a>
+      <a class="accent-link" href={withBase(`/projects/${project.id}/`)}>查看案例详情 <Icon name="arrow-right" /></a>
       {primaryExternal && (
-        <a class="inline-link" href={primaryExternal.href} target="_blank" rel="noreferrer">{primaryExternal.label} ↗</a>
+        <a class="inline-link" href={primaryExternal.href} target="_blank" rel="noreferrer">{primaryExternal.label} <Icon name="arrow-up-right" /></a>
       )}
     </div>
   </dl>
@@ -58,6 +59,7 @@ const primaryExternal = project.data.links.find((l) => l.href.startsWith('http')
     align-items: start;
   }
   .project-title-row {
+    overflow-wrap: anywhere;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;

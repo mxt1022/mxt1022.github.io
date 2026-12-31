@@ -20,7 +20,7 @@ export const GET: APIRoute = ({ site }) => {
         <meta name="theme-color" content="#0b0d0e" />
         <title><xsl:value-of select="title" /> · RSS</title>
         <link rel="icon" type="image/png" sizes="64x64" href="${favicon}" />
-        <link rel="shortcut icon" type="image/png" href="${favicon}" />
+        <link rel="icon" type="image/svg+xml" sizes="any" href="${new URL(siteImages.logo.mark, origin).href}" />
         <style>
           :root {
             color-scheme: dark;

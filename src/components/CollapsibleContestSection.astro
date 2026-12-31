@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 interface Props {
   id: string;
   eyebrow?: string;
@@ -33,7 +34,7 @@ const {
             <span class="when-closed">展开记录</span>
             <span class="when-open">收起记录</span>
           </span>
-          <i>▾</i>
+          <i><Icon name="chevron-down" size={16} /></i>
         </div>
       </summary>
       <div class="contest-section-content">
